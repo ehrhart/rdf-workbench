@@ -6,7 +6,8 @@
     "start": "node dist/server.js",
     "dev": "ts-node src/server.ts",
     "build": "tsc",
-    "watch": "tsc -w"
+    "watch": "tsc -w",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
@@ -21,7 +22,8 @@
     "@types/multer": "^2.2.0",
     "@types/node": "^26.4.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "archiver": "^8.0.0",
