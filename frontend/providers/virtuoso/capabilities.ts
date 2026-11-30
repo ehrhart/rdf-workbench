@@ -2,26 +2,12 @@
 
 import { ConnectionError } from '@/lib/errors'
 import { tryCatch } from '@/lib/result'
-import { getRuntimeConfig } from '@/lib/runtime/config'
 import { dedupeSuggestions } from '@/lib/sparql/suggestions'
-import type {
-  EndpointStats,
-  NamedGraph,
-  ResourceSuggestion,
-  SparqlBindingValue
-} from '@/types'
+import type { EndpointStats, NamedGraph, ResourceSuggestion } from '@/types'
 import { executeIsqlCommand } from './odbc-connection'
 import { virtuosoSparqlTransport } from './sparql'
 
 const escapeSqlLiteral = (value: string): string => value.replace(/'/g, "''")
-
-function config() {
-  const runtime = getRuntimeConfig()
-  if (runtime.TRIPLESTORE_PROVIDER !== 'virtuoso') {
-    throw new Error('Virtuoso integration requested in a QLever deployment')
-  }
-  return runtime
-}
 
 export async function getResourceSuggestions(
   searchTerm: string
@@ -225,51 +211,6 @@ export async function getNamedGraphs(): Promise<NamedGraph[]> {
   }))
 }
 
-export async function getGraphTripleCount(uri: string): Promise<number> {
-  const sanitizedUri = escapeSqlLiteral(uri)
-
-  const result = await executeIsqlCommand<
-    {
-      triples: number
-    }[]
-  >(
-    `SELECT COUNT(*) AS triples FROM DB.DBA.RDF_QUAD WHERE g = IRI_TO_ID('${sanitizedUri}')`
-  )
-
-  if (!result || !Array.isArray(result)) {
-    throw new Error("Couldn't count the graph's triples.")
-  }
-
-  const triples = result[0]?.triples ?? 0
-  if (typeof triples !== 'number') {
-    return Number.parseInt(String(triples), 10) || 0
-  }
-  return triples
-}
-
-export async function deleteGraph(uri: string): Promise<void> {
-  const response = await fetch(
-    `${config().VIRTUOSO_ADAPTER_URL}/api/graphs/${encodeURIComponent(uri)}`,
-    {
-      method: 'DELETE',
-      headers: {
-        'X-Adapter-Token': config().VIRTUOSO_ADAPTER_TOKEN
-      }
-    }
-  )
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    throw new Error(
-      error.error || `Couldn't delete the graph (${response.status}).`
-    )
-  }
-}
-
-export async function clearRepository(): Promise<void> {
-  await executeIsqlCommand('log_enable(3,1); RDF_GLOBAL_RESET()')
-}
-
 export async function getEndpointStats(): Promise<EndpointStats> {
   const result = await tryCatch(async () => getNamedGraphs())
 
@@ -292,47 +233,4 @@ export async function getEndpointStats(): Promise<EndpointStats> {
     ),
     namedGraphs: namedGraphs.length
   }
-}
-
-export async function getProperties(): Promise<string[]> {
-  const query = `
-    SELECT DISTINCT ?property
-    WHERE {
-      ?s ?property ?o .
-    }
-    ORDER BY ?property
-    LIMIT 1000
-  `
-
-  const result = await virtuosoSparqlTransport.execute(query)
-
-  if (result.kind !== 'bindings') {
-    return []
-  }
-
-  return result.bindings.map(
-    (binding: Record<string, SparqlBindingValue>) =>
-      binding.property?.value || ''
-  )
-}
-
-export async function getClasses(): Promise<string[]> {
-  const query = `
-    SELECT DISTINCT ?class
-    WHERE {
-      ?s a ?class .
-    }
-    ORDER BY ?class
-    LIMIT 1000
-  `
-
-  const result = await virtuosoSparqlTransport.execute(query)
-
-  if (result.kind !== 'bindings') {
-    return []
-  }
-
-  return result.bindings.map(
-    (binding: Record<string, { value: string }>) => binding.class?.value || ''
-  )
 }

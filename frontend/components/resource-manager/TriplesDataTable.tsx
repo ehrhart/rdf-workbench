@@ -216,7 +216,6 @@ export const TriplesDataTable = memo(function TriplesDataTable({
     pageIndex: 0,
     pageSize: DEFAULT_PAGE_SIZE
   })
-  const [rowSelection, setRowSelection] = useState({})
   const [expandedCells, setExpandedCells] = useState<Record<string, boolean>>(
     {}
   )
@@ -295,7 +294,6 @@ export const TriplesDataTable = memo(function TriplesDataTable({
       sorting,
       columnFilters,
       columnVisibility,
-      rowSelection,
       globalFilter,
       pagination
     },
@@ -306,7 +304,6 @@ export const TriplesDataTable = memo(function TriplesDataTable({
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: setPagination,
     getColumnCanGlobalFilter: (column) => column.id !== 'index',
@@ -446,7 +443,6 @@ export const TriplesDataTable = memo(function TriplesDataTable({
                 <tr
                   key={row.id}
                   className="hover:bg-accent/50 data-[state=selected]:bg-accent border-b transition-colors"
-                  data-state={row.getIsSelected() && 'selected'}
                 >
                   {row.getVisibleCells().map((cell) => {
                     const isIndexCell = cell.column.id === 'index'

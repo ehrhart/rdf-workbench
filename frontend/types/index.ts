@@ -105,9 +105,6 @@ export type SparqlQueryResult =
   | SparqlBooleanResult
   | SparqlGraphResult
 
-/** @deprecated Prefer SparqlQueryResult and narrow on `kind`. */
-export type SparqlResult = SparqlBindingsResult
-
 export interface RDFNode {
   value: string
   type: 'uri' | 'literal' | 'bnode'

@@ -11,10 +11,6 @@ export async function getNamedGraphs(): Promise<NamedGraph[]> {
   return (await getWorkbenchRuntime()).graphs.listNamedGraphs()
 }
 
-export async function getPrefixes(): Promise<Record<string, string>> {
-  return (await getWorkbenchRuntime()).prefixes.list()
-}
-
 export async function getResourceSuggestions(
   searchTerm: string
 ): Promise<ResourceSuggestion[]> {

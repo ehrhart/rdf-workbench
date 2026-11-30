@@ -1,8 +1,8 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import { abortQuery as abortRunningQuery } from '@/app/(dashboard)/monitor/queries/actions'
 import type { DownloadRequest } from '@/components/query/query-workbench'
-import { useAbortQuery } from '@/components/query/use-abort-query'
 
 export type SqlQueryRow = Record<string, unknown>
 
@@ -30,7 +30,6 @@ export function useIsqlQuery() {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
   const abortControllerRef = useRef<AbortController | null>(null)
-  const { abortQuery: abortRunningQuery } = useAbortQuery()
 
   const executeQuery = async (
     query: string

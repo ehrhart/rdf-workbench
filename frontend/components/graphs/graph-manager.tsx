@@ -124,7 +124,6 @@ interface ExportDialogState {
   fileType: GraphExportFileType | null
   status: ExportDialogStatus
   errorMessage?: string
-  downloadUrl?: string
 }
 
 const createDefaultDeleteState = (): DeleteDialogState => ({
@@ -149,8 +148,7 @@ const createDefaultExportState = (): ExportDialogState => ({
   uris: [],
   fileType: null,
   status: 'confirm',
-  errorMessage: undefined,
-  downloadUrl: undefined
+  errorMessage: undefined
 })
 
 const shortGraphName = (uri: string): string => {
@@ -346,8 +344,7 @@ export function GraphManager({
       uris,
       fileType,
       status: 'confirm',
-      errorMessage: undefined,
-      downloadUrl: undefined
+      errorMessage: undefined
     })
   }
 
@@ -385,8 +382,7 @@ export function GraphManager({
 
       setExportDialogState((prev) => ({
         ...prev,
-        status: 'done',
-        downloadUrl: url
+        status: 'done'
       }))
 
       const filename =

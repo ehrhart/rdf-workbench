@@ -2,7 +2,6 @@
 
 import {
   type ColumnFiltersState,
-  type ColumnResizeMode,
   type ColumnSizingInfoState,
   type ColumnSizingState,
   flexRender,
@@ -113,7 +112,6 @@ const BindingsResultsTable = ({
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
-  const [rowSelection, setRowSelection] = useState({})
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: DEFAULT_PAGE_SIZE
@@ -127,7 +125,6 @@ const BindingsResultsTable = ({
   const [expandedCells, setExpandedCells] = useState<Record<string, boolean>>(
     {}
   )
-  const [columnResizeMode] = useState<ColumnResizeMode>('onChange')
   const [manualRecalculateVersion, setManualRecalculateVersion] = useState(0)
   const userResizedRef = useRef(false)
   const lastResizedColumnIdRef = useRef<string | null>(null)
@@ -181,11 +178,8 @@ const BindingsResultsTable = ({
   )
 
   useEffect(() => {
-    const nextRowCount = bindings.length
-    const nextVariableCount = variables.length
-
-    void nextRowCount
-    void nextVariableCount
+    void bindings.length
+    void variables.length
 
     userResizedRef.current = false
     lastResizedColumnIdRef.current = null
@@ -196,7 +190,6 @@ const BindingsResultsTable = ({
     setGlobalFilter('')
     setColumnFilters([])
     setSorting([])
-    setRowSelection({})
     setColumnSizing({})
     setColumnSizingInfo(createDefaultColumnSizingInfo())
   }, [bindings.length, variables.length])
@@ -299,7 +292,6 @@ const BindingsResultsTable = ({
       sorting,
       columnFilters,
       columnVisibility,
-      rowSelection,
       globalFilter,
       pagination,
       columnSizing,
@@ -312,7 +304,6 @@ const BindingsResultsTable = ({
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     onColumnVisibilityChange: setColumnVisibility,
-    onRowSelectionChange: setRowSelection,
     onGlobalFilterChange: setGlobalFilter,
     onPaginationChange: handlePaginationChange,
     onColumnSizingChange: handleColumnSizingChange,
@@ -325,7 +316,7 @@ const BindingsResultsTable = ({
     enableSorting: true,
     enableSortingRemoval: true,
     enableColumnResizing: true,
-    columnResizeMode
+    columnResizeMode: 'onChange'
   })
 
   const recalcColumnSizing = useCallback(
@@ -901,14 +892,6 @@ const BindingsResultsTable = ({
                           ? 'bg-primary opacity-100'
                           : 'bg-transparent opacity-0 hover:bg-muted-foreground/50 group-hover:opacity-100'
                       )}
-                      style={
-                        columnResizeMode === 'onEnd' &&
-                        header.column.getIsResizing()
-                          ? {
-                              transform: `translateX(${columnSizingInfo.deltaOffset ?? 0}px)`
-                            }
-                          : undefined
-                      }
                       aria-hidden="true"
                     />
                   )}
