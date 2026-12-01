@@ -7,7 +7,7 @@ import { PrefixManager } from '@/components/prefixes/prefix-manager'
 import { getPrefixes } from '@/lib/prefix-actions'
 import {
   getWorkbenchRuntime,
-  hasAnyFeature,
+  hasFeature,
   requirePageAccess
 } from '@/lib/runtime'
 
@@ -19,14 +19,7 @@ export const metadata: Metadata = {
 export default async function AdminNamespacesPage() {
   await requirePageAccess('admin')
   const runtime = await getWorkbenchRuntime()
-  if (
-    !(await hasAnyFeature([
-      'virtuoso-namespaces',
-      'qlever-namespaces',
-      'oxigraph-namespaces',
-      'generic-namespaces'
-    ]))
-  ) {
+  if (!(await hasFeature('namespaces'))) {
     notFound()
   }
 

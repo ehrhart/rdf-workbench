@@ -12,7 +12,7 @@ import { StatsCardsSkeleton } from '@/components/skeletons'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
   getWorkbenchRuntime,
-  hasAnyFeature,
+  hasFeature,
   requirePageAccess
 } from '@/lib/runtime'
 
@@ -26,7 +26,7 @@ async function StatsSection() {
   const [overview, graphs, canImport] = await Promise.all([
     runtime.getEndpointOverview().catch(() => null),
     runtime.graphs.listNamedGraphs().catch(() => []),
-    hasAnyFeature(['virtuoso-import', 'oxigraph-import', 'generic-import'])
+    hasFeature('import')
   ])
   const stats = {
     totalTriples:
@@ -53,7 +53,7 @@ async function StatsSection() {
       <StatsCards
         stats={stats}
         canImport={canImport}
-        hasManagedExport={runtime.features.has('virtuoso-export')}
+        hasManagedExport={runtime.features.has('export')}
       />
     </>
   )

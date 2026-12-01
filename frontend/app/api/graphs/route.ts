@@ -3,7 +3,7 @@ import { defineRoute } from '@/lib/route'
 import { adapterRequest } from '@/providers/virtuoso/adapter-client'
 
 export const DELETE = defineRoute(
-  { mutation: true, access: 'principal', feature: 'virtuoso-graph-mutations' },
+  { mutation: true, access: 'principal', feature: 'graph-mutations' },
   async ({ request }) => {
     try {
       const { searchParams } = new URL(request.url)

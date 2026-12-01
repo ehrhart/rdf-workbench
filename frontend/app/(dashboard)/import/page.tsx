@@ -4,7 +4,7 @@ import OxigraphImportManager from '@/components/import/oxigraph-import-manager'
 import VirtuosoImportManager from '@/components/import/virtuoso-import-manager'
 import {
   getWorkbenchRuntime,
-  requireAnyFeature,
+  requireFeature,
   requirePageAccess
 } from '@/lib/runtime'
 
@@ -15,11 +15,7 @@ export const metadata: Metadata = {
 
 export default async function ImportPage() {
   await requirePageAccess('admin')
-  await requireAnyFeature([
-    'virtuoso-import',
-    'oxigraph-import',
-    'generic-import'
-  ])
+  await requireFeature('import')
   const runtime = await getWorkbenchRuntime()
   return runtime.provider === 'virtuoso' ? (
     <VirtuosoImportManager />

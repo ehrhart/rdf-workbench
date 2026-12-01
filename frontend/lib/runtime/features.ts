@@ -17,26 +17,16 @@ const baseFeatures: readonly FeatureId[] = [
 const providerFeatures: Record<TriplestoreProvider, readonly FeatureId[]> = {
   virtuoso: [
     ...baseFeatures,
-    'virtuoso-import',
-    'virtuoso-export',
-    'virtuoso-isql',
-    'virtuoso-namespaces',
-    'virtuoso-fulltext',
-    'virtuoso-graph-mutations'
+    'import',
+    'export',
+    'isql',
+    'namespaces',
+    'fulltext',
+    'graph-mutations'
   ],
-  qlever: [...baseFeatures, 'qlever-namespaces'],
-  oxigraph: [
-    ...baseFeatures,
-    'oxigraph-import',
-    'oxigraph-graph-mutations',
-    'oxigraph-namespaces'
-  ],
-  generic: [
-    ...baseFeatures,
-    'generic-namespaces',
-    'generic-import',
-    'generic-graph-mutations'
-  ]
+  qlever: [...baseFeatures, 'namespaces'],
+  oxigraph: [...baseFeatures, 'import', 'graph-mutations', 'namespaces'],
+  generic: [...baseFeatures, 'namespaces', 'import', 'graph-mutations']
 }
 
 export function computeFeatures(

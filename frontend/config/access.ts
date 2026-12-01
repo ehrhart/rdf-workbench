@@ -108,14 +108,14 @@ export const ACCESS_RULES: AccessRule[] = [
   { pattern: '/ask', access: 'anonymousAsk' },
   { pattern: '/api/conversations', access: 'session' },
 
-  { pattern: '/api/isql', access: 'admin', feature: 'virtuoso-isql' },
-  { pattern: '/api/import', access: 'admin', feature: 'virtuoso-import' },
-  { pattern: '/api/export', access: 'session', feature: 'virtuoso-export' },
-  { pattern: '/isql', access: 'admin', feature: 'virtuoso-isql' },
+  { pattern: '/api/isql', access: 'admin', feature: 'isql' },
+  { pattern: '/api/import', access: 'admin', feature: 'import' },
+  { pattern: '/api/export', access: 'session', feature: 'export' },
+  { pattern: '/isql', access: 'admin', feature: 'isql' },
   {
     pattern: '/fulltext-index',
     access: 'session',
-    feature: 'virtuoso-fulltext'
+    feature: 'fulltext'
   },
   { pattern: '/import', access: 'admin' },
   { pattern: '/namespaces', access: 'anonymousRead' },

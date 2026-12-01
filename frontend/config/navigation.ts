@@ -76,7 +76,7 @@ const navMain: NavItem[] = [
     url: '/import',
     icon: 'import',
     requiredRole: 'admin',
-    requiredFeature: ['virtuoso-import', 'oxigraph-import', 'generic-import']
+    requiredFeature: 'import'
   },
   {
     title: 'Explore',
@@ -103,7 +103,7 @@ const navMain: NavItem[] = [
     title: 'iSQL console',
     url: '/isql',
     icon: 'terminal',
-    requiredFeature: 'virtuoso-isql',
+    requiredFeature: 'isql',
     requiredRole: 'admin'
   },
   {
@@ -128,17 +128,12 @@ const navMain: NavItem[] = [
         title: 'Namespaces',
         url: '/admin/namespaces',
         requiredRole: 'admin',
-        requiredFeature: [
-          'qlever-namespaces',
-          'virtuoso-namespaces',
-          'oxigraph-namespaces',
-          'generic-namespaces'
-        ]
+        requiredFeature: 'namespaces'
       },
       {
         title: 'Full-text index',
         url: '/fulltext-index',
-        requiredFeature: 'virtuoso-fulltext'
+        requiredFeature: 'fulltext'
       },
       {
         title: 'Dereferencing',

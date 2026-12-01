@@ -12,9 +12,9 @@ vi.mock('@/lib/access/access-flags', () => ({
 const ADMIN = { id: '1', username: 'admin', role: 'admin' as const }
 
 const FEATURES = new Set([
-  'virtuoso-namespaces',
-  'virtuoso-fulltext',
-  'virtuoso-isql',
+  'namespaces',
+  'fulltext',
+  'isql',
   'query-monitor',
   'ai-ask',
   'user-admin'
