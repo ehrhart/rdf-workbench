@@ -1,15 +1,10 @@
 import type { Request, Response } from 'express'
-import { getConnection } from '../database'
+import { withConnection } from '../database'
 import type { HealthResponse } from '../types'
 
 export async function healthCheck(_req: Request, res: Response): Promise<void> {
   try {
-    const connection = await getConnection()
-    try {
-      await connection.query('SELECT 1 AS test')
-    } finally {
-      await connection.close()
-    }
+    await withConnection((connection) => connection.query('SELECT 1 AS test'))
 
     res.status(200).json({
       status: 'healthy',

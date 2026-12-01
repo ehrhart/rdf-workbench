@@ -55,10 +55,10 @@ async function runQuery(
   return { rows, rowCount }
 }
 
-async function withConnection<T>(
+export async function withConnection<T>(
   handler: (connection: odbc.Connection) => Promise<T>
 ): Promise<T> {
-  const connection = await getPool().connect()
+  const connection = await getConnection()
   try {
     return await handler(connection)
   } finally {

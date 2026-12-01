@@ -1,6 +1,6 @@
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
-import { getConnection } from './database'
+import { withConnection } from './database'
 import { logger } from './logger'
 
 const SQL_DIR = path.resolve(process.cwd(), 'sql')
@@ -35,9 +35,7 @@ export async function loadSqlScripts(): Promise<void> {
     return
   }
 
-  const connection = await getConnection()
-
-  try {
+  await withConnection(async (connection) => {
     logger.info('Executing SQL scripts')
     let failedCount = 0
 
@@ -60,7 +58,5 @@ export async function loadSqlScripts(): Promise<void> {
     } else {
       logger.info('SQL scripts executed successfully')
     }
-  } finally {
-    await connection.close()
-  }
+  })
 }

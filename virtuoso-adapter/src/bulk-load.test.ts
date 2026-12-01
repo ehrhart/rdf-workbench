@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getConnection } from './database'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { initPool } from './database'
 import {
   cancelBulkLoadJob,
   getAllBulkLoadJobs,
@@ -9,20 +9,30 @@ import {
   startBulkLoad
 } from './bulk-load'
 
-/**
- * Characterization tests for the bulk-load lifecycle. The odbc layer is
- * mocked at the getConnection seam: the fake connection records every SQL
- * statement and close() call so the tests pin exactly which statements
- * run, in which order, and what happens to the connection on each path.
- *
- * The startBulkLoad failure test pins a PRE-FIX STATE on purpose: today
- * the connection is never closed when a query throws mid-load. A later
- * phase changes that deliberately; update the test together with the fix.
- */
+vi.mock('./config', () => ({
+  IMPORTS_PATH: '/imports',
+  config: {
+    virtuoso: {
+      driver: 'virtuoso-odbc-driver',
+      host: 'localhost',
+      port: 1111,
+      user: 'dba',
+      password: 'dba',
+      connectionTimeout: 30,
+      loginTimeout: 10
+    }
+  }
+}))
 
-vi.mock('./config', () => ({ IMPORTS_PATH: '/imports' }))
+const odbcMock = vi.hoisted(() => {
+  const state = { current: null as unknown }
+  const connect = vi.fn(async () => state.current)
+  return { state, connect }
+})
 
-vi.mock('./database', () => ({ getConnection: vi.fn() }))
+vi.mock('odbc', () => ({
+  pool: vi.fn(async () => ({ connect: odbcMock.connect }))
+}))
 
 vi.mock('./logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
@@ -44,9 +54,7 @@ function respond(
     query: vi.fn((sql: string) => responder(sql)),
     close: vi.fn(() => Promise.resolve())
   }
-  vi.mocked(getConnection).mockResolvedValue(
-    connection as unknown as Awaited<ReturnType<typeof getConnection>>
-  )
+  odbcMock.state.current = connection
   return connection
 }
 
@@ -62,8 +70,13 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   ...overrides
 })
 
+beforeAll(async () => {
+  await initPool()
+})
+
 beforeEach(() => {
-  vi.mocked(getConnection).mockReset()
+  odbcMock.state.current = null
+  odbcMock.connect.mockClear()
 })
 
 describe('mapStateToStatus', () => {
@@ -129,27 +142,24 @@ describe('registerBulkLoadJob', () => {
     )
   })
 
-  it('never closes the connection when a query throws', async () => {
-    // Pinned pre-fix state, same as startBulkLoad below: close() only
-    // runs on the success path, so a failing query leaks the connection
-    // into the pool's hands.
+  it('closes the connection when a query throws', async () => {
     const connection = respond(() => Promise.reject(new Error('odbc down')))
 
     await expect(
       registerBulkLoadJob('data.ttl', 'urn:g')
     ).rejects.toThrow('odbc down')
-    expect(connection.close).not.toHaveBeenCalled()
+    expect(connection.close).toHaveBeenCalledTimes(1)
   })
 })
 
 describe('getBulkLoadJobStatus', () => {
-  it('rejects a job id without a pipe before touching the connection', async () => {
+  it('never touches the connection for a job id without a pipe', async () => {
     const connection = respond(() => Promise.resolve([]))
 
     await expect(
       getBulkLoadJobStatus('no-pipe-here')
     ).rejects.toThrow('Invalid job ID')
-    expect(getConnection).not.toHaveBeenCalled()
+    expect(odbcMock.connect).not.toHaveBeenCalled()
     expect(connection.query).not.toHaveBeenCalled()
   })
 
@@ -202,13 +212,13 @@ describe('getBulkLoadJobStatus', () => {
     expect(connection.close).toHaveBeenCalledTimes(1)
   })
 
-  it('never closes the connection when the status query throws', async () => {
+  it('closes the connection when the status query throws', async () => {
     const connection = respond(() => Promise.reject(new Error('odbc down')))
 
     await expect(
       getBulkLoadJobStatus('data.ttl|urn:g')
     ).rejects.toThrow('odbc down')
-    expect(connection.close).not.toHaveBeenCalled()
+    expect(connection.close).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -266,11 +276,11 @@ describe('getAllBulkLoadJobs', () => {
 })
 
 describe('cancelBulkLoadJob', () => {
-  it('rejects a job id without a pipe before touching the connection', async () => {
+  it('never touches the connection for a job id without a pipe', async () => {
     const connection = respond(() => Promise.resolve([]))
 
     await expect(cancelBulkLoadJob('broken')).rejects.toThrow('Invalid job ID')
-    expect(getConnection).not.toHaveBeenCalled()
+    expect(odbcMock.connect).not.toHaveBeenCalled()
     expect(connection.query).not.toHaveBeenCalled()
   })
 
@@ -364,11 +374,7 @@ describe('startBulkLoad', () => {
     expect(calls).toHaveLength(1 + 1 + 1)
   })
 
-  it('leaves the connection open when a loader query throws', async () => {
-    // Pinned pre-fix state: the catch block logs and rethrows without
-    // closing the connection. Today the close call only exists on the
-    // success path. A later phase fixes this deliberately; when that
-    // lands, this assertion is expected to change with it.
+  it('closes the connection when a loader query throws', async () => {
     const connection = respond((sql) => {
       if (sql.includes('st_cpu_count')) {
         return Promise.resolve([{ st_cpu_count: 16 }])
@@ -377,7 +383,7 @@ describe('startBulkLoad', () => {
     })
 
     await expect(startBulkLoad()).rejects.toThrow('rdf_loader_run failed')
-    expect(connection.close).not.toHaveBeenCalled()
+    expect(connection.close).toHaveBeenCalledTimes(1)
   })
 
   it('never starts the loader when reading the CPU count fails', async () => {
@@ -387,6 +393,6 @@ describe('startBulkLoad', () => {
 
     const calls = connection.query.mock.calls as string[][]
     expect(calls).toHaveLength(1)
-    expect(connection.close).not.toHaveBeenCalled()
+    expect(connection.close).toHaveBeenCalledTimes(1)
   })
 })

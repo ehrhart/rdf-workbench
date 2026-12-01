@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express'
-import { getConnection } from '../database'
+import { withConnection } from '../database'
 import { logger } from '../logger'
 import type { ErrorResponse } from '../types'
 
@@ -34,10 +34,8 @@ export async function deleteGraphAsync(
     }
 
     // Using setImmediate to ensure the response is sent immediately
-    setImmediate(async () => {
-      let connection: Awaited<ReturnType<typeof getConnection>> | undefined
-      try {
-        connection = await getConnection()
+    setImmediate(() => {
+      void withConnection(async (connection) => {
         const command = `SPARQL DEFINE sql:log-enable 3\nCLEAR SILENT GRAPH <${graphUri}>`
 
         logger.info('Starting async graph deletion', {
@@ -49,17 +47,13 @@ export async function deleteGraphAsync(
         logger.info('Graph deletion completed', {
           graphUri
         })
-      } catch (error) {
+      }).catch((error) => {
         const err = error as Error
         logger.error('Error during async graph deletion', {
           error: err.message,
           graphUri
         })
-      } finally {
-        if (connection) {
-          await connection.close()
-        }
-      }
+      })
     })
 
     res.status(202).json({
