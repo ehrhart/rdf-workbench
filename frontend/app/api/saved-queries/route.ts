@@ -4,7 +4,11 @@ import {
   SAVED_QUERIES_UNAVAILABLE,
   savedQueriesErrorResponse
 } from '@/lib/action-result'
-import { requirePrincipal, resolveOptionalViewer } from '@/lib/api-auth'
+import {
+  requirePrincipal,
+  requirePrincipalWithCopy,
+  resolveOptionalViewer
+} from '@/lib/api-auth'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import type { Principal } from '@/lib/runtime/contracts'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
@@ -46,27 +50,24 @@ export async function GET() {
 
   const viewer = await resolveOptionalViewer()
   if (viewer.response) return viewer.response
-  return listSavedQueries(null)
+  return listSavedQueries(viewer.principal)
 }
 
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const runtime = await getWorkbenchRuntime()
-  const session = await runtime.auth.getPrincipal()
-
-  if (!session) {
-    return NextResponse.json(
-      { error: 'Sign in to save queries' },
-      { status: 401 }
-    )
-  }
+  const auth = await requirePrincipalWithCopy('Sign in to save queries')
+  if (auth.response) return auth.response
 
   try {
+    const runtime = await getWorkbenchRuntime()
     const payload = await request.json().catch(() => null)
     const name = payload?.name?.toString?.() ?? ''
     const query = payload?.query?.toString?.() ?? ''
 
-    const saved = await runtime.savedQueries.create({ name, query }, session)
+    const saved = await runtime.savedQueries.create(
+      { name, query },
+      auth.principal
+    )
 
     return NextResponse.json(saved, { status: 201 })
   } catch (error) {

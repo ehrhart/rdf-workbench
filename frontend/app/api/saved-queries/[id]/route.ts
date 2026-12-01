@@ -4,7 +4,11 @@ import {
   SAVED_QUERIES_UNAVAILABLE,
   savedQueriesErrorResponse
 } from '@/lib/action-result'
-import { requirePrincipal, resolveOptionalViewer } from '@/lib/api-auth'
+import {
+  requirePrincipal,
+  requirePrincipalWithCopy,
+  resolveOptionalViewer
+} from '@/lib/api-auth'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
 
@@ -53,7 +57,7 @@ export async function GET(
   const viewer = await resolveOptionalViewer()
   if (viewer.response) return viewer.response
   const { id } = await params
-  return getSavedQuery(id, viewer.viewerId, false)
+  return getSavedQuery(id, viewer.principal?.id ?? null, false)
 }
 
 export async function PATCH(
@@ -61,17 +65,11 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const runtime = await getWorkbenchRuntime()
-  const session = await runtime.auth.getPrincipal()
-
-  if (!session) {
-    return NextResponse.json(
-      { error: 'Sign in to update saved queries' },
-      { status: 401 }
-    )
-  }
+  const auth = await requirePrincipalWithCopy('Sign in to update saved queries')
+  if (auth.response) return auth.response
 
   try {
+    const runtime = await getWorkbenchRuntime()
     const payload = await request.json().catch(() => null)
     const name = payload?.name?.toString?.() ?? ''
     const query = payload?.query?.toString?.() ?? ''
@@ -81,7 +79,7 @@ export async function PATCH(
     const updated = await runtime.savedQueries.update(
       id,
       { name, query },
-      session
+      auth.principal
     )
 
     return NextResponse.json(updated)
@@ -95,19 +93,13 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const runtime = await getWorkbenchRuntime()
-  const session = await runtime.auth.getPrincipal()
-
-  if (!session) {
-    return NextResponse.json(
-      { error: 'Sign in to delete saved queries' },
-      { status: 401 }
-    )
-  }
+  const auth = await requirePrincipalWithCopy('Sign in to delete saved queries')
+  if (auth.response) return auth.response
 
   try {
+    const runtime = await getWorkbenchRuntime()
     const { id } = await params
-    await runtime.savedQueries.delete(id, session)
+    await runtime.savedQueries.delete(id, auth.principal)
 
     return NextResponse.json({ success: true })
   } catch (error) {

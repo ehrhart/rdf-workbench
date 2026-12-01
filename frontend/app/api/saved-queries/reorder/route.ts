@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { savedQueriesErrorResponse } from '@/lib/action-result'
+import { requirePrincipalWithCopy } from '@/lib/api-auth'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
 
@@ -13,17 +14,12 @@ const errorResponse = (error: unknown, hasSession: boolean) =>
 
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const runtime = await getWorkbenchRuntime()
-  const session = await runtime.auth.getPrincipal()
+  const auth = await requirePrincipalWithCopy(
+    'Sign in to reorder saved queries'
+  )
+  if (auth.response) return auth.response
 
-  if (!session) {
-    return NextResponse.json(
-      { error: 'Sign in to reorder saved queries' },
-      { status: 401 }
-    )
-  }
-
-  if (session.role !== 'admin') {
+  if (auth.principal.role !== 'admin') {
     return NextResponse.json(
       { error: 'Only admins can reorder saved queries' },
       { status: 403 }
@@ -31,6 +27,7 @@ export async function POST(request: Request) {
   }
 
   try {
+    const runtime = await getWorkbenchRuntime()
     const payload = await request.json().catch(() => null)
     const raw = Array.isArray(payload?.order) ? payload.order : []
 
@@ -50,7 +47,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nothing to reorder' }, { status: 400 })
     }
 
-    await runtime.savedQueries.reorder(order, session)
+    await runtime.savedQueries.reorder(order, auth.principal)
 
     return NextResponse.json({ success: true })
   } catch (error) {

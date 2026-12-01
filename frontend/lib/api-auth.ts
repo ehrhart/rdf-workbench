@@ -40,12 +40,13 @@ export type PrincipalGuard =
   | { principal?: undefined; response: NextResponse }
 
 /**
- * Either a viewer id (`null` when anonymous) or a ready-to-return
- * response, for handlers that treat anonymous callers as valid viewers.
+ * Either a resolved viewer principal (`null` when anonymous or flagged)
+ * or a ready-to-return response, for handlers that treat anonymous
+ * callers as valid viewers.
  */
 export type OptionalViewerGuard =
-  | { viewerId: string | null; response?: undefined }
-  | { viewerId?: undefined; response: NextResponse }
+  | { principal: Principal | null; response?: undefined }
+  | { principal?: undefined; response: NextResponse }
 
 /**
  * API-level access guard. Resolves the principal through the runtime auth
@@ -111,17 +112,42 @@ export async function requireConversationOwner(): Promise<ConversationOwnerGuard
 }
 
 /**
- * Resolves the viewer without requiring one: `null` when anonymous, 503
- * when the auth adapter itself fails.
+ * Resolves the viewer without requiring one: `null` when anonymous or
+ * flagged, 503 when the auth adapter itself fails.
  */
 export async function resolveOptionalViewer(): Promise<OptionalViewerGuard> {
   const resolved = await resolvePrincipal()
   if (resolved.response) return { response: resolved.response }
-  const viewerId =
+  const principal =
     resolved.principal && !resolved.principal.mustChangePassword
-      ? resolved.principal.id
+      ? resolved.principal
       : null
-  return { viewerId }
+  return { principal }
+}
+
+/**
+ * requirePrincipal with a per-surface 401 copy, for the surfaces whose
+ * sign-in denial predates the shared body. Everything else matches the
+ * shared guard: adapter failures 503, a flagged principal 403s to
+ * finish the password change.
+ */
+export async function requirePrincipalWithCopy(
+  unauthenticatedCopy: string
+): Promise<PrincipalGuard> {
+  const resolved = await resolvePrincipal()
+  if (resolved.response) return { response: resolved.response }
+  if (!resolved.principal) {
+    return {
+      response: NextResponse.json(
+        { error: unauthenticatedCopy },
+        { status: 401 }
+      )
+    }
+  }
+  if (resolved.principal.mustChangePassword) {
+    return { response: passwordChangeRequiredResponse() }
+  }
+  return { principal: resolved.principal }
 }
 
 async function resolvePrincipal(): Promise<
