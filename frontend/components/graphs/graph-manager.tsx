@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  type ColumnDef,
   type ColumnFiltersState,
   flexRender,
   getCoreRowModel,
@@ -13,20 +12,16 @@ import {
   type VisibilityState
 } from '@tanstack/react-table'
 import {
-  ArrowUpDownIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CopyIcon,
   DownloadIcon,
   Loader2Icon,
-  MoreHorizontalIcon,
   SearchIcon,
   TrashIcon,
   UploadIcon,
   XIcon
 } from 'lucide-react'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -39,11 +34,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
@@ -74,6 +65,7 @@ import {
   perGraphProgressPercent,
   shortGraphName
 } from './delete-progress'
+import { createGraphColumns } from './graph-table-columns'
 import { useAsyncAction } from './use-async-action'
 
 interface GraphManagerProps {
@@ -455,171 +447,13 @@ export function GraphManager({
     )
   }
 
-  const columns: ColumnDef<NamedGraph>[] = [
-    ...(canManage
-      ? [
-          {
-            id: 'select',
-            header: ({ table }) => (
-              <Checkbox
-                checked={
-                  table.getIsAllPageRowsSelected() ||
-                  (table.getIsSomePageRowsSelected() && 'indeterminate')
-                }
-                onCheckedChange={(value) =>
-                  table.toggleAllPageRowsSelected(!!value)
-                }
-                aria-label="Select all"
-              />
-            ),
-            cell: ({ row }) => (
-              <Checkbox
-                checked={row.getIsSelected()}
-                onCheckedChange={(value) => row.toggleSelected(!!value)}
-                aria-label="Select row"
-              />
-            ),
-            enableSorting: false,
-            enableHiding: false
-          } as ColumnDef<NamedGraph>
-        ]
-      : []),
-    {
-      accessorKey: 'uri',
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Graph URI
-            <ArrowUpDownIcon className="ml-2 h-4 w-4" />
-          </Button>
-        )
-      },
-      cell: ({ row }) => (
-        <Link
-          href={`/resource?uri=${encodeURIComponent(row.getValue('uri'))}&role=context`}
-          className="text-primary inline-flex max-w-full items-center font-mono text-sm hover:underline"
-          title={row.getValue('uri')}
-        >
-          <span className="max-w-2xl truncate">{row.getValue('uri')}</span>
-        </Link>
-      )
-    },
-    {
-      accessorKey: 'tripleCount',
-      header: ({ column }) => {
-        return (
-          <div className="text-center">
-            <Button
-              variant="ghost"
-              onClick={() =>
-                column.toggleSorting(column.getIsSorted() === 'asc')
-              }
-            >
-              Triples
-              <ArrowUpDownIcon className="ml-2 h-4 w-4" />
-            </Button>
-          </div>
-        )
-      },
-      cell: ({ row }) => {
-        const count = row.getValue('tripleCount') as number
-        return (
-          <div className="text-center">
-            <Badge variant="secondary" className="bg-primary/10 text-primary">
-              {count.toLocaleString()}
-            </Badge>
-          </div>
-        )
-      }
-    },
-    {
-      id: 'actions',
-      enableHiding: false,
-      cell: ({ row }) => {
-        const graph = row.original
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontalIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  navigator.clipboard.writeText(graph.uri)
-                  toast.success('Graph URI copied')
-                }}
-              >
-                <CopyIcon />
-                Copy graph URI
-              </DropdownMenuItem>
-              {portableExportFormats.length > 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>
-                      <DownloadIcon />
-                      Download graph
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuPortal>
-                      <DropdownMenuSubContent>
-                        {portableExportFormats.map((format) => (
-                          <DropdownMenuItem
-                            key={format.mime}
-                            onClick={() =>
-                              handlePortableGraphExport(graph.uri, format)
-                            }
-                          >
-                            {format.label}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuPortal>
-                  </DropdownMenuSub>
-                </>
-              )}
-              {canManage && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuSub>
-                    <DropdownMenuSubTrigger>
-                      <UploadIcon />
-                      Export graph
-                    </DropdownMenuSubTrigger>
-                    <DropdownMenuPortal>
-                      <DropdownMenuSubContent>
-                        {GRAPH_EXPORT_FILE_TYPES.map((type) => (
-                          <DropdownMenuItem
-                            key={type.name}
-                            onClick={() => handleExportGraph(graph.uri, type)}
-                          >
-                            {type.name}
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuSubContent>
-                    </DropdownMenuPortal>
-                  </DropdownMenuSub>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => handleDeleteGraph(graph.uri)}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <TrashIcon className="stroke-destructive" />
-                    Delete graph
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )
-      }
-    }
-  ]
+  const columns = createGraphColumns({
+    canManage,
+    portableExportFormats,
+    onPortableExport: handlePortableGraphExport,
+    onExportGraph: handleExportGraph,
+    onDeleteGraph: handleDeleteGraph
+  })
 
   const table = useReactTable<NamedGraph>({
     data: graphs,
