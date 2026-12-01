@@ -65,20 +65,26 @@ export function isPasswordChangeAllowed(pathname: string): boolean {
   return PASSWORD_CHANGE_ALLOWED.includes(pathname)
 }
 
+const isSafeInternalRedirect = (
+  value: string | null | undefined
+): value is string =>
+  Boolean(
+    value?.startsWith('/') && !value.startsWith('//') && !value.includes('\\')
+  )
+
 /**
  * Accepts only same-origin relative paths ("/x", never "//x" or an
  * absolute URL); anything else collapses to the overview page. Consumed
  * by the login action and the change-password flow.
  */
 export function safeInternalRedirect(value: string | null | undefined): string {
-  if (
-    value?.startsWith('/') &&
-    !value.startsWith('//') &&
-    !value.includes('\\')
-  ) {
-    return value
-  }
-  return '/overview'
+  return isSafeInternalRedirect(value) ? value : '/overview'
+}
+
+export function safeInternalRedirectOrNull(
+  value: string | null | undefined
+): string | null {
+  return isSafeInternalRedirect(value) ? value : null
 }
 
 /**
