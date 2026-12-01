@@ -4,9 +4,9 @@ import express, {
   type Request,
   type Response
 } from 'express'
-import { MulterError } from 'multer'
 import { config, IMPORTS_PATH } from './config'
 import { closePool, initPool } from './database'
+import { errorHandler } from './error-handler'
 import { logger } from './logger'
 import { authenticateRequest } from './middleware/auth'
 import {
@@ -30,7 +30,6 @@ import {
 } from './routes/import'
 import { sqlQuery } from './routes/query'
 import { loadSqlScripts } from './sql-loader'
-import type { ErrorResponse } from './types'
 
 const app = express()
 
@@ -45,28 +44,6 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
   })
   next()
 })
-
-const errorHandler = (
-  err: Error,
-  _req: Request,
-  res: Response,
-  _next: NextFunction
-) => {
-  if (err instanceof MulterError && err.code === 'LIMIT_FILE_SIZE') {
-    logger.error('File size limit exceeded', { error: err.message })
-    res.status(413).json({
-      error: 'File too large',
-      message: 'The uploaded file exceeds the maximum allowed size'
-    } as ErrorResponse)
-    return
-  }
-
-  logger.error('Error occurred', { error: err.message })
-  res.status(500).json({
-    error: 'Internal server error',
-    message: 'The request could not be completed'
-  } as ErrorResponse)
-}
 
 app.get('/health', healthCheck)
 app.post('/api/query/sql', authenticateRequest, sqlQuery)

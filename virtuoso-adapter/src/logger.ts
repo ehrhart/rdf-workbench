@@ -24,3 +24,18 @@ export function runInBackground(
     })
   })
 }
+
+/**
+ * A route failure tagged with the ops label the central error handler
+ * logs and returns in the 500 body. The message stays the underlying
+ * error's message.
+ */
+export class RouteError extends Error {
+  readonly opsLabel: string
+
+  constructor(opsLabel: string, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause))
+    this.name = 'RouteError'
+    this.opsLabel = opsLabel
+  }
+}

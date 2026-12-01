@@ -11,6 +11,7 @@ import {
   resolveSharedPath,
   SHARED_ROOT
 } from '../file-operations'
+import { RouteError } from '../logger'
 import type { ErrorResponse } from '../types'
 
 const EXPORTS_SUBDIRECTORY = 'exports'
@@ -39,40 +40,45 @@ export async function listSharedFiles(
 
   const extension = extensionParam.trim().replace(/^\.+/, '').toLowerCase()
 
-  if (!subdirParam || subdirParam === EXPORTS_SUBDIRECTORY) {
-    await ensureExportsDirectory()
-  }
+  try {
+    if (!subdirParam || subdirParam === EXPORTS_SUBDIRECTORY) {
+      await ensureExportsDirectory()
+    }
 
-  const targetDir = resolveSharedPath(subdirParam || '.')
-  const entries = await fsp.readdir(targetDir, { withFileTypes: true })
+    const targetDir = resolveSharedPath(subdirParam || '.')
+    const entries = await fsp.readdir(targetDir, { withFileTypes: true })
 
-  const files: SharedFileEntry[] = []
-  for (const entry of entries) {
-    if (!entry.isFile()) continue
-    if (prefix && !entry.name.startsWith(prefix)) continue
-    if (extension && !entry.name.toLowerCase().endsWith(`.${extension}`))
-      continue
+    const files: SharedFileEntry[] = []
+    for (const entry of entries) {
+      if (!entry.isFile()) continue
+      if (prefix && !entry.name.startsWith(prefix)) continue
+      if (extension && !entry.name.toLowerCase().endsWith(`.${extension}`))
+        continue
 
-    const absolutePath = path.join(targetDir, entry.name)
-    const stats = await fsp.stat(absolutePath)
-    const relativePath = path
-      .relative(SHARED_ROOT, absolutePath)
-      .replace(/\\/g, '/')
+      const absolutePath = path.join(targetDir, entry.name)
+      const stats = await fsp.stat(absolutePath)
+      const relativePath = path
+        .relative(SHARED_ROOT, absolutePath)
+        .replace(/\\/g, '/')
 
-    files.push({
-      name: entry.name,
-      relativePath,
-      size: stats.size,
-      modified: stats.mtime.toISOString()
+      files.push({
+        name: entry.name,
+        relativePath,
+        size: stats.size,
+        modified: stats.mtime.toISOString()
+      })
+    }
+
+    files.sort((a, b) => a.name.localeCompare(b.name))
+
+    res.json({
+      directory:
+        path.relative(SHARED_ROOT, targetDir).replace(/\\/g, '/') || '.',
+      files
     })
+  } catch (error) {
+    throw new RouteError('Failed to list files', error)
   }
-
-  files.sort((a, b) => a.name.localeCompare(b.name))
-
-  res.json({
-    directory: path.relative(SHARED_ROOT, targetDir).replace(/\\/g, '/') || '.',
-    files
-  })
 }
 
 export async function downloadSharedFile(
@@ -130,7 +136,7 @@ export async function downloadSharedFile(
       return
     }
 
-    throw error
+    throw new RouteError('Failed to stream file', error)
   }
 }
 
@@ -172,6 +178,6 @@ export async function deleteSharedFiles(
       return
     }
 
-    throw error
+    throw new RouteError('Failed to delete files', error)
   }
 }
