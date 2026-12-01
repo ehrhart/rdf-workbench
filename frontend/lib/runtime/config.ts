@@ -91,14 +91,25 @@ export type ProviderConfig<P extends TriplestoreProvider> = Extract<
   { TRIPLESTORE_PROVIDER: P }
 >
 
+/**
+ * Thrown by getProviderConfig when the active deployment runs a
+ * different provider. Route-level provider gates map it to a 404.
+ */
+export class ProviderMismatchError extends Error {
+  constructor(requested: TriplestoreProvider, active: TriplestoreProvider) {
+    super(
+      `Provider mismatch: this deployment runs ${active}, but ${requested} code was requested`
+    )
+    this.name = 'ProviderMismatchError'
+  }
+}
+
 export function getProviderConfig<P extends TriplestoreProvider>(
   provider: P
 ): ProviderConfig<P> {
   const value = getRuntimeConfig()
   if (value.TRIPLESTORE_PROVIDER !== provider) {
-    throw new Error(
-      `Provider mismatch: this deployment runs ${value.TRIPLESTORE_PROVIDER}, but ${provider} code was requested`
-    )
+    throw new ProviderMismatchError(provider, value.TRIPLESTORE_PROVIDER)
   }
   // The guard above proved the discriminant; TypeScript cannot correlate
   // the generic P with the union member, so the narrowing is asserted.

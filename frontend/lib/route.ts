@@ -10,6 +10,7 @@ import {
 } from '@/lib/api-auth'
 import { isClientRateLimited } from '@/lib/rate-limit'
 import { hasFeature } from '@/lib/runtime'
+import { ProviderMismatchError } from '@/lib/runtime/config'
 import type { FeatureId, Principal } from '@/lib/runtime/contracts'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
 
@@ -153,5 +154,31 @@ export function defineRoute<
       principal: resolvedPrincipal,
       ownerId: resolvedOwnerId
     } as RouteContext<A, P>)
+  }
+}
+
+/**
+ * Composes the provider gate for routes whose upstream serves exactly one
+ * provider, which the collapsed feature vocabulary cannot express. The
+ * assertor is the provider's own config accessor — getProviderConfig with
+ * the provider bound — so the assertion is the same typed narrowing the
+ * provider modules run, never a string sniff. A mismatch answers the 404
+ * the access manifest gave before the feature ids collapsed; any other
+ * accessor failure propagates.
+ */
+export function withProviderGate<A extends RouteAccessKind, P>(
+  assertProvider: () => unknown,
+  handler: (ctx: RouteContext<A, P>) => Response | Promise<Response>
+): (ctx: RouteContext<A, P>) => Response | Promise<Response> {
+  return async (ctx) => {
+    try {
+      assertProvider()
+    } catch (error) {
+      if (error instanceof ProviderMismatchError) {
+        return NextResponse.json({ error: 'Not found' }, { status: 404 })
+      }
+      throw error
+    }
+    return handler(ctx)
   }
 }

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
-import { defineRoute } from '@/lib/route'
+import { defineRoute, withProviderGate } from '@/lib/route'
 import { adapterRequest } from '@/providers/virtuoso/adapter-client'
+import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
 export const DELETE = defineRoute(
   { mutation: true, access: 'principal', feature: 'graph-mutations' },
-  async ({ request }) => {
+  withProviderGate(getVirtuosoConfig, async ({ request }) => {
     try {
       const { searchParams } = new URL(request.url)
       const graphUri = searchParams.get('uri')
@@ -28,5 +29,5 @@ export const DELETE = defineRoute(
         { status: 500 }
       )
     }
-  }
+  })
 )

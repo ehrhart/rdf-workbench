@@ -1,30 +1,34 @@
 import { NextResponse } from 'next/server'
-import { defineRoute } from '@/lib/route'
+import { defineRoute, withProviderGate } from '@/lib/route'
 import { adapterRequest } from '@/providers/virtuoso/adapter-client'
+import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
-export const GET = defineRoute({ access: 'principal' }, async ({ request }) => {
-  try {
-    const { searchParams } = new URL(request.url)
-    const jobId = searchParams.get('jobId')
+export const GET = defineRoute(
+  { access: 'principal' },
+  withProviderGate(getVirtuosoConfig, async ({ request }) => {
+    try {
+      const { searchParams } = new URL(request.url)
+      const jobId = searchParams.get('jobId')
 
-    let path = '/api/import/jobs'
-    if (jobId) {
-      path = `/api/import/status/${encodeURIComponent(jobId)}`
+      let path = '/api/import/jobs'
+      if (jobId) {
+        path = `/api/import/status/${encodeURIComponent(jobId)}`
+      }
+
+      return await adapterRequest(path, {}, "Couldn't load import jobs.")
+    } catch (error: unknown) {
+      const err = error as Error
+      return NextResponse.json(
+        { error: err.message || "Couldn't load import jobs." },
+        { status: 500 }
+      )
     }
-
-    return await adapterRequest(path, {}, "Couldn't load import jobs.")
-  } catch (error: unknown) {
-    const err = error as Error
-    return NextResponse.json(
-      { error: err.message || "Couldn't load import jobs." },
-      { status: 500 }
-    )
-  }
-})
+  })
+)
 
 export const DELETE = defineRoute(
   { mutation: true, access: 'principal' },
-  async ({ request }) => {
+  withProviderGate(getVirtuosoConfig, async ({ request }) => {
     try {
       const { searchParams } = new URL(request.url)
       const filename = searchParams.get('filename')
@@ -48,5 +52,5 @@ export const DELETE = defineRoute(
         { status: 500 }
       )
     }
-  }
+  })
 )

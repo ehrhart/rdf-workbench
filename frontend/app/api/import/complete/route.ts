@@ -1,9 +1,10 @@
 import { stat, unlink } from 'node:fs/promises'
 import { after, NextResponse } from 'next/server'
-import { defineRoute } from '@/lib/route'
+import { defineRoute, withProviderGate } from '@/lib/route'
 import { cleanStaleUploads } from '@/lib/upload-cleanup'
 import { stagedUploadPath } from '@/lib/upload-paths'
 import { uploadStagedFile } from '@/providers/virtuoso/adapter-client'
+import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
 /**
  * After chunks are uploaded, this endpoint forwards the complete file
@@ -11,7 +12,7 @@ import { uploadStagedFile } from '@/providers/virtuoso/adapter-client'
  */
 export const POST = defineRoute(
   { mutation: true, access: 'principal' },
-  async ({ request, principal }) => {
+  withProviderGate(getVirtuosoConfig, async ({ request, principal }) => {
     after(async () => {
       await cleanStaleUploads()
     })
@@ -104,5 +105,5 @@ export const POST = defineRoute(
 
       return NextResponse.json(errorResponse, { status: 500 })
     }
-  }
+  })
 )

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
-import { defineRoute } from '@/lib/route'
+import { defineRoute, withProviderGate } from '@/lib/route'
 import { adapterRequest } from '@/providers/virtuoso/adapter-client'
+import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
 export const POST = defineRoute<'principal', { jobId?: string }>(
   { mutation: true, access: 'principal' },
-  async ({ request, params }) => {
+  withProviderGate(getVirtuosoConfig, async ({ request, params }) => {
     const props = await params
     try {
       let jobId: string | undefined = props.jobId
@@ -37,5 +38,5 @@ export const POST = defineRoute<'principal', { jobId?: string }>(
         { status: 500 }
       )
     }
-  }
+  })
 )

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
-import { defineRoute } from '@/lib/route'
+import { defineRoute, withProviderGate } from '@/lib/route'
 import { adapterRequest } from '@/providers/virtuoso/adapter-client'
+import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
 export const POST = defineRoute(
   { mutation: true, access: 'principal' },
-  async ({ request }) => {
+  withProviderGate(getVirtuosoConfig, async ({ request }) => {
     try {
       const body = await request.json()
 
@@ -20,5 +21,5 @@ export const POST = defineRoute(
         { status: 500 }
       )
     }
-  }
+  })
 )
