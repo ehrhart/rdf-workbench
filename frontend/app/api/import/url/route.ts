@@ -1,35 +1,18 @@
 import { NextResponse } from 'next/server'
 import { defineRoute } from '@/lib/route'
-import { getVirtuosoConfig } from '@/providers/virtuoso/config'
+import { adapterRequest } from '@/providers/virtuoso/adapter-client'
 
 export const POST = defineRoute(
   { mutation: true, access: 'principal' },
   async ({ request }) => {
-    const apiBaseUrl = getVirtuosoConfig().VIRTUOSO_ADAPTER_URL
-
     try {
       const body = await request.json()
 
-      const response = await fetch(`${apiBaseUrl}/api/import/url`, {
-        method: 'POST',
-        signal: AbortSignal.timeout(90_000),
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Adapter-Token': getVirtuosoConfig().VIRTUOSO_ADAPTER_TOKEN
-        },
-        body: JSON.stringify(body)
-      })
-
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}))
-        return NextResponse.json(
-          { error: errorData.error || "Couldn't import from the URL." },
-          { status: response.status }
-        )
-      }
-
-      const data = await response.json()
-      return NextResponse.json(data)
+      return await adapterRequest(
+        '/api/import/url',
+        { method: 'POST', json: body, tolerant: true, timeoutMs: 90_000 },
+        "Couldn't import from the URL."
+      )
     } catch (error: unknown) {
       const err = error as Error
       return NextResponse.json(

@@ -1,36 +1,18 @@
 import { NextResponse } from 'next/server'
 import { defineRoute } from '@/lib/route'
-import { getVirtuosoConfig } from '@/providers/virtuoso/config'
+import { adapterRequest } from '@/providers/virtuoso/adapter-client'
 
 export const GET = defineRoute({ access: 'principal' }, async ({ request }) => {
-  const apiBaseUrl = getVirtuosoConfig().VIRTUOSO_ADAPTER_URL
-
   try {
     const { searchParams } = new URL(request.url)
     const jobId = searchParams.get('jobId')
 
-    let url = `${apiBaseUrl}/api/import/jobs`
+    let path = '/api/import/jobs'
     if (jobId) {
-      url = `${apiBaseUrl}/api/import/status/${encodeURIComponent(jobId)}`
+      path = `/api/import/status/${encodeURIComponent(jobId)}`
     }
 
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(30_000),
-      headers: {
-        'X-Adapter-Token': getVirtuosoConfig().VIRTUOSO_ADAPTER_TOKEN
-      }
-    })
-
-    if (!response.ok) {
-      const errorData = await response.json()
-      return NextResponse.json(
-        { error: errorData.error || "Couldn't load import jobs." },
-        { status: response.status }
-      )
-    }
-
-    const data = await response.json()
-    return NextResponse.json(data)
+    return await adapterRequest(path, {}, "Couldn't load import jobs.")
   } catch (error: unknown) {
     const err = error as Error
     return NextResponse.json(
@@ -43,8 +25,6 @@ export const GET = defineRoute({ access: 'principal' }, async ({ request }) => {
 export const DELETE = defineRoute(
   { mutation: true, access: 'principal' },
   async ({ request }) => {
-    const apiBaseUrl = getVirtuosoConfig().VIRTUOSO_ADAPTER_URL
-
     try {
       const { searchParams } = new URL(request.url)
       const filename = searchParams.get('filename')
@@ -56,27 +36,11 @@ export const DELETE = defineRoute(
         )
       }
 
-      const response = await fetch(
-        `${apiBaseUrl}/api/import/file/${encodeURIComponent(filename)}`,
-        {
-          method: 'DELETE',
-          signal: AbortSignal.timeout(30_000),
-          headers: {
-            'X-Adapter-Token': getVirtuosoConfig().VIRTUOSO_ADAPTER_TOKEN
-          }
-        }
+      return await adapterRequest(
+        `/api/import/file/${encodeURIComponent(filename)}`,
+        { method: 'DELETE' },
+        "Couldn't delete the file."
       )
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        return NextResponse.json(
-          { error: errorData.error || "Couldn't delete the file." },
-          { status: response.status }
-        )
-      }
-
-      const data = await response.json()
-      return NextResponse.json(data)
     } catch (error: unknown) {
       const err = error as Error
       return NextResponse.json(

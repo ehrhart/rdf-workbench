@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { defineRoute } from '@/lib/route'
-import { getVirtuosoConfig } from '@/providers/virtuoso/config'
+import { adapterRequest } from '@/providers/virtuoso/adapter-client'
 
 export const POST = defineRoute<'principal', { jobId?: string }>(
   { mutation: true, access: 'principal' },
@@ -21,31 +21,15 @@ export const POST = defineRoute<'principal', { jobId?: string }>(
         )
       }
 
-      const response = await fetch(
-        `${getVirtuosoConfig().VIRTUOSO_ADAPTER_URL}/api/import/cancel/${encodeURIComponent(jobId)}`,
+      return await adapterRequest(
+        `/api/import/cancel/${encodeURIComponent(jobId)}`,
         {
           method: 'POST',
-          signal: AbortSignal.timeout(30_000),
-          headers: {
-            'X-Adapter-Token': getVirtuosoConfig().VIRTUOSO_ADAPTER_TOKEN
-          }
-        }
+          tolerant: true,
+          successFallback: { message: 'Job cancelled' }
+        },
+        "Couldn't cancel the job."
       )
-
-      if (!response.ok) {
-        const errorData = await response
-          .json()
-          .catch(() => ({ error: "Couldn't cancel the job." }))
-        return NextResponse.json(
-          { error: errorData.error || "Couldn't cancel the job." },
-          { status: response.status }
-        )
-      }
-
-      const data = await response
-        .json()
-        .catch(() => ({ message: 'Job cancelled' }))
-      return NextResponse.json(data)
     } catch (error: unknown) {
       console.error('Error in cancel API route:', error)
       return NextResponse.json(

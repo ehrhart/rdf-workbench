@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { defineRoute } from '@/lib/route'
-import { getVirtuosoConfig } from '@/providers/virtuoso/config'
+import { adapterRequest } from '@/providers/virtuoso/adapter-client'
 
 export const POST = defineRoute(
   { mutation: true, access: 'principal' },
@@ -16,29 +16,11 @@ export const POST = defineRoute(
         )
       }
 
-      const response = await fetch(
-        `${getVirtuosoConfig().VIRTUOSO_ADAPTER_URL}/api/import/bulk-load`,
-        {
-          method: 'POST',
-          signal: AbortSignal.timeout(30_000),
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Adapter-Token': getVirtuosoConfig().VIRTUOSO_ADAPTER_TOKEN
-          },
-          body: JSON.stringify({ filename, graphIri })
-        }
+      return await adapterRequest(
+        '/api/import/bulk-load',
+        { method: 'POST', json: { filename, graphIri } },
+        "Couldn't queue the import."
       )
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        return NextResponse.json(
-          { error: errorData.error || "Couldn't queue the import." },
-          { status: response.status }
-        )
-      }
-
-      const data = await response.json()
-      return NextResponse.json(data)
     } catch (error: unknown) {
       console.error('Error in bulk-load API route:', error)
       return NextResponse.json(

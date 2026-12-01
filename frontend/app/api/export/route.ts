@@ -3,6 +3,7 @@ import { PassThrough, Readable } from 'node:stream'
 import type { ReadableStream as ReadableStreamWeb } from 'node:stream/web'
 import { type Archiver, ZipArchive } from 'archiver'
 import { defineRoute } from '@/lib/route'
+import { adapterHeaders } from '@/providers/virtuoso/adapter-client'
 import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
 const EXPORTS_SUBDIRECTORY = 'exports'
@@ -93,15 +94,6 @@ function buildVirtuosoPrefix(baseName: string): string {
     getVirtuosoConfig().VIRTUOSO_EXPORT_BASE_PATH || './imports/exports'
   const normalizedBase = basePath.replace(/\\/g, '/').replace(/\/+$/, '')
   return `${normalizedBase}/${baseName}`
-}
-
-function adapterHeaders(
-  extra: Record<string, string> = {}
-): Record<string, string> {
-  return {
-    'X-Adapter-Token': getVirtuosoConfig().VIRTUOSO_ADAPTER_TOKEN,
-    ...extra
-  }
 }
 
 async function runVirtuosoDump(

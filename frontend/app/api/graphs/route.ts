@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { defineRoute } from '@/lib/route'
-import { getVirtuosoConfig } from '@/providers/virtuoso/config'
+import { adapterRequest } from '@/providers/virtuoso/adapter-client'
 
 export const DELETE = defineRoute(
   { mutation: true, access: 'principal', feature: 'virtuoso-graph-mutations' },
@@ -16,27 +16,11 @@ export const DELETE = defineRoute(
         )
       }
 
-      const config = getVirtuosoConfig()
-      const response = await fetch(
-        `${config.VIRTUOSO_ADAPTER_URL}/api/graphs/${encodeURIComponent(graphUri)}`,
-        {
-          method: 'DELETE',
-          headers: {
-            'X-Adapter-Token': config.VIRTUOSO_ADAPTER_TOKEN
-          }
-        }
+      return await adapterRequest(
+        `/api/graphs/${encodeURIComponent(graphUri)}`,
+        { method: 'DELETE', passthroughStatus: true },
+        "Couldn't delete the graph."
       )
-
-      if (!response.ok) {
-        const errorData = await response.json()
-        return NextResponse.json(
-          { error: errorData.error || "Couldn't delete the graph." },
-          { status: response.status }
-        )
-      }
-
-      const data = await response.json()
-      return NextResponse.json(data, { status: response.status })
     } catch (error: unknown) {
       const err = error as Error
       return NextResponse.json(
