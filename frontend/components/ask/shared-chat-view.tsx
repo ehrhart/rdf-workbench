@@ -7,7 +7,7 @@ import { useStickToBottom } from 'use-stick-to-bottom'
 import {
   AssistantMessageView,
   UserMessageView
-} from '@/components/ask/ask-console'
+} from '@/components/ask/message-parts'
 import { Button } from '@/components/ui/button'
 
 export function SharedChatView({

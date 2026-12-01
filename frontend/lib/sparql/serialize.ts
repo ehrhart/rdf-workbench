@@ -24,6 +24,19 @@ export function escapeCsv(value: string): string {
   return guarded
 }
 
+export function buildCsv(
+  variables: string[],
+  rows: Array<Record<string, string>>
+): string {
+  const lines = [variables.map(escapeCsv).join(',')]
+  for (const row of rows) {
+    lines.push(
+      variables.map((variable) => escapeCsv(row[variable] ?? '')).join(',')
+    )
+  }
+  return lines.join('\n')
+}
+
 function escapeTsv(value: string): string {
   return value.replace(/[\t\n\r]/g, ' ')
 }

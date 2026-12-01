@@ -8,7 +8,8 @@ export default defineConfig({
       'lib/**/*.test.ts',
       'config/**/*.test.ts',
       'app/**/*.test.ts',
-      'providers/**/*.test.ts'
+      'providers/**/*.test.ts',
+      'components/**/*.test.ts'
     ]
   },
   resolve: {
