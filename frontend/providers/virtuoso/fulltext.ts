@@ -4,8 +4,7 @@ import { tryCatch } from '@/lib/result'
 import { requireAdminPrincipal } from '@/lib/runtime'
 import type { FTIndexStatus, FTRule } from '@/types'
 import { executeIsqlCommand } from './odbc-connection'
-
-const escapeSqlLiteral = (value: string): string => value.replace(/'/g, "''")
+import { escapeSqlLiteral } from './sql-literal'
 
 export async function getFTRules(): Promise<FTRule[]> {
   const result = await tryCatch(async () =>
@@ -110,7 +109,7 @@ export async function setFTBatchMode(
   interval?: number
 ): Promise<{ success: boolean }> {
   await requireAdminPrincipal()
-  try {
+  const result = await tryCatch(async () => {
     if (mode === 'auto') {
       const intervalValue =
         Number.isInteger(interval) && (interval ?? 0) > 0 ? interval : 10
@@ -131,14 +130,18 @@ export async function setFTBatchMode(
     }
 
     return { success: true }
-  } catch (error) {
-    console.error('Error setting FT batch mode:', error)
-    throw error
+  })
+
+  if (!result.success) {
+    console.error('Error setting FT batch mode:', result.error)
+    throw result.error
   }
+
+  return result.data
 }
 
 export async function getFTIndexStatus(): Promise<FTIndexStatus> {
-  try {
+  const result = await tryCatch(async () => {
     const registryResults = await executeIsqlCommand<Array<{ mode: string }>>(
       "SELECT registry_get('DELAY_UPDATE_DB_DBA_RDF_OBJ') as mode"
     )
@@ -153,23 +156,23 @@ export async function getFTIndexStatus(): Promise<FTIndexStatus> {
 
     if (!mode || mode === 'OFF') {
       // OFF means real-time updates (triggers fire immediately)
-      return {
-        batchMode: 'off'
-      }
+      return { batchMode: 'off' as const }
     } else if (mode === 'ON' && scheduledResults.length > 0) {
       return {
-        batchMode: 'auto',
+        batchMode: 'auto' as const,
         interval: scheduledResults[0].SE_INTERVAL
       }
     } else {
-      return {
-        batchMode: 'manual'
-      }
+      return { batchMode: 'manual' as const }
     }
-  } catch (error) {
-    console.error('Error fetching FT index status:', error)
+  })
+
+  if (!result.success) {
+    console.error('Error fetching FT index status:', result.error)
     return {
       batchMode: 'manual'
     }
   }
+
+  return result.data
 }
