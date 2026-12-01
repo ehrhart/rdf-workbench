@@ -43,14 +43,7 @@ const ISQL_EXPORT_GROUPS: ExportGroup[] = [
 ]
 
 export function IsqlEditor({ defaultQuery = '' }: IsqlEditorProps) {
-  const {
-    results,
-    isLoading,
-    error,
-    executeQuery,
-    downloadResults,
-    abortQuery
-  } = useIsqlQuery()
+  const { executeQuery, downloadResults, abortQuery } = useIsqlQuery()
 
   const resultViews = useMemo<QueryResultView<SqlStatementResult[]>[]>(
     () => [
@@ -74,9 +67,6 @@ export function IsqlEditor({ defaultQuery = '' }: IsqlEditorProps) {
       defaultQuery={defaultQuery}
       historyService={isqlQueryHistoryService}
       runner={{
-        results,
-        isLoading,
-        error,
         executeQuery,
         downloadResults,
         abortQuery

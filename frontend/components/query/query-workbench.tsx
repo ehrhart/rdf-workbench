@@ -53,9 +53,6 @@ export interface QueryTab {
 }
 
 export interface QueryWorkbenchRunner<TResults> {
-  results: TResults | null
-  isLoading: boolean
-  error: Error | null
   executeQuery: (query: string) => Promise<{
     data: TResults | null
     error: Error | null

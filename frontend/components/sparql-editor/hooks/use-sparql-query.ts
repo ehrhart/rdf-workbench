@@ -1,8 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { abortQuery as abortRunningQuery } from '@/app/(dashboard)/monitor/queries/actions'
-import { downloadBlob, normalizeError } from '@/lib/client/http'
+import { useQueryRunner } from '@/components/query/use-query-runner'
+import { downloadBlob } from '@/lib/client/http'
 import { detectQueryKind } from '@/lib/sparql/kind'
 import { normalizeSparqlJsonResult } from '@/lib/sparql/results'
 import type { SparqlQueryResult } from '@/types'
@@ -33,19 +32,8 @@ async function parseQueryResponse(
 }
 
 export function useSparqlQuery(endpoint: string) {
-  const [results, setResults] = useState<SparqlQueryResult | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
-  const abortControllerRef = useRef<AbortController | null>(null)
-
-  const executeQuery = async (
-    query: string
-  ): Promise<{ data: SparqlQueryResult | null; error: Error | null }> => {
-    setIsLoading(true)
-    setError(null)
-    abortControllerRef.current = new AbortController()
-
-    try {
+  const { executeQuery, abortQuery } = useQueryRunner<SparqlQueryResult>(
+    async (query, signal) => {
       const isUpdate = detectQueryKind(query) === 'update'
       const response = await fetch(endpoint, {
         method: 'POST',
@@ -57,7 +45,7 @@ export function useSparqlQuery(endpoint: string) {
             'application/sparql-results+json, text/turtle, application/n-triples, application/rdf+xml'
         },
         body: query,
-        signal: abortControllerRef.current.signal
+        signal
       })
 
       if (!response.ok) {
@@ -73,41 +61,11 @@ export function useSparqlQuery(endpoint: string) {
         throw new Error(errorMessage)
       }
 
-      const data = isUpdate
+      return isUpdate
         ? await parseUpdateResponse(response)
         : await parseQueryResponse(response)
-
-      setResults(data)
-      return { data, error: null }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        const abortedError = new Error('Query aborted')
-        setError(abortedError)
-        return { data: null, error: abortedError }
-      }
-
-      const normalizedError = normalizeError(err)
-      setError(normalizedError)
-      return { data: null, error: normalizedError }
-    } finally {
-      setIsLoading(false)
-      abortControllerRef.current = null
     }
-  }
-
-  const abortQuery = async (): Promise<void> => {
-    abortControllerRef.current?.abort()
-
-    try {
-      await abortRunningQuery()
-    } catch (err) {
-      const normalizedError = normalizeError(err)
-      setError(normalizedError)
-    } finally {
-      setIsLoading(false)
-      abortControllerRef.current = null
-    }
-  }
+  )
 
   const downloadResults = async (request: DownloadRequest) => {
     const trimmedQuery = request.query?.trim()
@@ -133,16 +91,8 @@ export function useSparqlQuery(endpoint: string) {
       throw new Error(message || "Couldn't download the results. Try again.")
     }
 
-    const blob = await response.blob()
-    downloadBlob(blob, filename)
+    downloadBlob(await response.blob(), filename)
   }
 
-  return {
-    results,
-    isLoading,
-    error,
-    executeQuery,
-    downloadResults,
-    abortQuery
-  }
+  return { executeQuery, downloadResults, abortQuery }
 }

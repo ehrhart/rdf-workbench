@@ -1,9 +1,8 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { abortQuery as abortRunningQuery } from '@/app/(dashboard)/monitor/queries/actions'
 import type { DownloadRequest } from '@/components/query/query-workbench'
-import { downloadBlob, normalizeError } from '@/lib/client/http'
+import { useQueryRunner } from '@/components/query/use-query-runner'
+import { downloadBlob } from '@/lib/client/http'
 
 export type SqlQueryRow = Record<string, unknown>
 
@@ -27,26 +26,15 @@ interface IsqlResponseBody {
 }
 
 export function useIsqlQuery() {
-  const [results, setResults] = useState<SqlStatementResult[] | null>(null)
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<Error | null>(null)
-  const abortControllerRef = useRef<AbortController | null>(null)
-
-  const executeQuery = async (
-    query: string
-  ): Promise<{ data: SqlStatementResult[] | null; error: Error | null }> => {
-    setIsLoading(true)
-    setError(null)
-    abortControllerRef.current = new AbortController()
-
-    try {
+  const { executeQuery, abortQuery } = useQueryRunner<SqlStatementResult[]>(
+    async (query, signal) => {
       const response = await fetch('/api/isql', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({ query }),
-        signal: abortControllerRef.current.signal
+        signal
       })
 
       const payload = (await response.json()) as IsqlResponseBody
@@ -56,57 +44,26 @@ export function useIsqlQuery() {
         throw new Error(message)
       }
 
-      const statements: SqlStatementResult[] =
-        Array.isArray(payload.statements) && payload.statements.length > 0
-          ? payload.statements
-          : [
-              {
-                statement: query.trim() || 'Statement 1',
-                rows: Array.isArray(payload.results) ? payload.results : [],
-                rowCount: Array.isArray(payload.results)
-                  ? payload.results.length
-                  : 0,
-                status: (payload.hasErrors
-                  ? 'error'
-                  : 'success') as SqlStatementStatus,
-                errorMessage: payload.errorMessage
-              }
-            ]
-
-      setResults(statements)
-      return { data: statements, error: null }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') {
-        const abortedError = new Error('Query aborted')
-        setError(abortedError)
-        return { data: null, error: abortedError }
-      }
-
-      const normalizedError = normalizeError(err)
-      setError(normalizedError)
-      return { data: null, error: normalizedError }
-    } finally {
-      setIsLoading(false)
-      abortControllerRef.current = null
+      return Array.isArray(payload.statements) && payload.statements.length > 0
+        ? payload.statements
+        : [
+            {
+              statement: query.trim() || 'Statement 1',
+              rows: Array.isArray(payload.results) ? payload.results : [],
+              rowCount: Array.isArray(payload.results)
+                ? payload.results.length
+                : 0,
+              status: (payload.hasErrors
+                ? 'error'
+                : 'success') as SqlStatementStatus,
+              errorMessage: payload.errorMessage
+            }
+          ]
     }
-  }
-
-  const abortQuery = async (): Promise<void> => {
-    abortControllerRef.current?.abort()
-
-    try {
-      await abortRunningQuery()
-    } catch (err) {
-      const normalizedError = normalizeError(err)
-      setError(normalizedError)
-    } finally {
-      setIsLoading(false)
-      abortControllerRef.current = null
-    }
-  }
+  )
 
   const downloadResults = (request: DownloadRequest<SqlStatementResult[]>) => {
-    const payload = request.results ?? results
+    const payload = request.results
     if (!payload || payload.length === 0) return
 
     const jsonString = JSON.stringify(payload, null, 2)
@@ -116,12 +73,5 @@ export function useIsqlQuery() {
     )
   }
 
-  return {
-    results,
-    isLoading,
-    error,
-    executeQuery,
-    downloadResults,
-    abortQuery
-  }
+  return { executeQuery, downloadResults, abortQuery }
 }

@@ -1,7 +1,7 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Parser } from 'sparqljs'
 import type {
   ExportGroup,
@@ -60,8 +60,6 @@ export interface SparqlEditorProps {
   endpoint: string
   defaultQuery?: string
   prefixes?: Record<string, string>
-  onQuerySuccess?: (results: unknown) => void
-  onQueryError?: (error: Error) => void
   currentUser?: User | null
   downloadFormats: {
     select: readonly DownloadFormat[]
@@ -74,30 +72,10 @@ export default function SparqlEditor({
   endpoint,
   defaultQuery = '',
   prefixes = {},
-  onQuerySuccess,
-  onQueryError,
   currentUser,
   downloadFormats
 }: SparqlEditorProps) {
-  const {
-    results,
-    isLoading,
-    error,
-    executeQuery,
-    downloadResults,
-    abortQuery
-  } = useSparqlQuery(endpoint)
-
-  // Notify parent of query results
-  useEffect(() => {
-    if (results && onQuerySuccess) {
-      onQuerySuccess(results)
-    }
-    if (error && onQueryError) {
-      onQueryError(error)
-    }
-  }, [results, error, onQuerySuccess, onQueryError])
-
+  const { executeQuery, downloadResults, abortQuery } = useSparqlQuery(endpoint)
   const resultViews = useMemo<QueryResultView<SparqlQueryResult>[]>(
     () => [
       {
@@ -156,9 +134,6 @@ export default function SparqlEditor({
       defaultQuery={defaultQuery}
       historyService={queryHistoryService}
       runner={{
-        results,
-        isLoading,
-        error,
         executeQuery,
         downloadResults,
         abortQuery
