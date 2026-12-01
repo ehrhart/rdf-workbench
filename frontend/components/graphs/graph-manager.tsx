@@ -35,14 +35,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -64,25 +56,25 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table'
+import { downloadViaSavePicker } from '@/lib/download'
 import {
   clearRepository,
   deleteGraph,
   getGraphTripleCount
 } from '@/lib/graph-actions'
-import { pollUntilGraphEmpty } from '@/lib/graph-deletion'
+import { deleteGraphWithProgress } from '@/lib/graph-deletion'
 import type { DownloadFormat } from '@/lib/runtime/contracts'
 import { GRAPH_EXPORT_FILE_TYPES, type GraphExportFileType } from '@/lib/utils'
 import type { NamedGraph } from '@/types'
-
-interface FileSystemFileHandle {
-  createWritable(): Promise<WritableStream<Uint8Array>>
-}
-
-interface SaveFilePickerWindow extends Window {
-  showSaveFilePicker?: (options?: {
-    suggestedName?: string
-  }) => Promise<FileSystemFileHandle>
-}
+import { AsyncConfirmDialog } from './async-confirm-dialog'
+import {
+  calculateTotals,
+  type DeleteGraphProgress,
+  overallProgressPercent,
+  perGraphProgressPercent,
+  shortGraphName
+} from './delete-progress'
+import { useAsyncAction } from './use-async-action'
 
 interface GraphManagerProps {
   initialGraphs: NamedGraph[]
@@ -90,92 +82,60 @@ interface GraphManagerProps {
   portableExportFormats?: readonly DownloadFormat[]
 }
 
-type DeleteDialogStatus = 'confirm' | 'deleting' | 'done' | 'error'
-
-interface DeleteGraphProgress {
-  initial?: number
-  remaining?: number
-}
-
-interface DeleteDialogState {
-  open: boolean
-  uris: string[]
-  status: DeleteDialogStatus
+interface DeleteProgressState {
   perGraph: Record<string, DeleteGraphProgress>
   totalInitial: number
   totalRemaining: number
   currentUri?: string
-  errorMessage?: string
 }
 
-type ClearDialogStatus = 'confirm' | 'clearing' | 'done' | 'error'
-
-interface ClearDialogState {
-  open: boolean
-  status: ClearDialogStatus
-  errorMessage?: string
-}
-
-type ExportDialogStatus = 'confirm' | 'exporting' | 'done' | 'error'
-
-interface ExportDialogState {
-  open: boolean
-  uris: string[]
-  fileType: GraphExportFileType | null
-  status: ExportDialogStatus
-  errorMessage?: string
-}
-
-const createDefaultDeleteState = (): DeleteDialogState => ({
-  open: false,
-  uris: [],
-  status: 'confirm',
+const emptyDeleteProgress = (): DeleteProgressState => ({
   perGraph: {},
   totalInitial: 0,
   totalRemaining: 0,
-  currentUri: undefined,
-  errorMessage: undefined
+  currentUri: undefined
 })
 
-const createDefaultClearState = (): ClearDialogState => ({
-  open: false,
-  status: 'confirm',
-  errorMessage: undefined
-})
+function DeleteGraphRow({
+  uri,
+  progress,
+  showProgress
+}: {
+  uri: string
+  progress?: DeleteGraphProgress
+  showProgress: boolean
+}) {
+  const initial = progress?.initial
+  const remaining =
+    typeof progress?.remaining === 'number'
+      ? Math.max(progress.remaining, 0)
+      : undefined
+  const percent = perGraphProgressPercent(initial, remaining)
 
-const createDefaultExportState = (): ExportDialogState => ({
-  open: false,
-  uris: [],
-  fileType: null,
-  status: 'confirm',
-  errorMessage: undefined
-})
-
-const shortGraphName = (uri: string): string => {
-  const local = uri.split(/[/#:]/).filter(Boolean).pop() ?? uri
-  return local.length > 40 ? `${local.slice(0, 37)}…` : local
-}
-
-const calculateTotals = (
-  perGraph: Record<string, DeleteGraphProgress>
-): { initial: number; remaining: number } => {
-  return Object.values(perGraph).reduce<{ initial: number; remaining: number }>(
-    (acc, entry) => {
-      const initial = Number.isFinite(entry.initial)
-        ? (entry.initial as number)
-        : 0
-      const remainingCandidate = entry.remaining ?? entry.initial ?? 0
-      const remaining =
-        typeof remainingCandidate === 'number'
-          ? Math.max(remainingCandidate, 0)
-          : 0
-
-      return {
-        initial: acc.initial + initial,
-        remaining: acc.remaining + remaining
-      }
-    },
-    { initial: 0, remaining: 0 }
+  return (
+    <div className="rounded-md border bg-background/50 p-3 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-mono text-xs break-all">{uri}</p>
+        {typeof initial === 'number' && (
+          <Badge variant="secondary" className="bg-primary/10 text-primary">
+            {initial.toLocaleString()} triples
+          </Badge>
+        )}
+      </div>
+      {showProgress && (
+        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
+          <span>
+            {typeof remaining === 'number'
+              ? remaining === 0
+                ? 'Complete'
+                : `${remaining.toLocaleString()} triples left`
+              : 'Counting triples…'}
+          </span>
+          {percent !== undefined && <span>{percent}%</span>}
+        </div>
+      )}
+      {showProgress && <Progress value={percent ?? 5} className="mt-1 h-1" />}
+    </div>
   )
 }
 
@@ -190,15 +150,16 @@ export function GraphManager({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
   const [rowSelection, setRowSelection] = useState({})
-  const [deleteDialogState, setDeleteDialogState] = useState<DeleteDialogState>(
-    createDefaultDeleteState()
+  const deleteDialog = useAsyncAction()
+  const clearDialog = useAsyncAction()
+  const exportDialog = useAsyncAction()
+  const [deleteUris, setDeleteUris] = useState<string[]>([])
+  const [deleteProgress, setDeleteProgress] = useState<DeleteProgressState>(
+    emptyDeleteProgress()
   )
-  const [clearDialogState, setClearDialogState] = useState<ClearDialogState>(
-    createDefaultClearState()
-  )
-  const [exportDialogState, setExportDialogState] = useState<ExportDialogState>(
-    createDefaultExportState()
-  )
+  const [exportUris, setExportUris] = useState<string[]>([])
+  const [exportFileType, setExportFileType] =
+    useState<GraphExportFileType | null>(null)
 
   useEffect(() => {
     setGraphs(initialGraphs)
@@ -208,7 +169,7 @@ export function GraphManager({
     uri: string,
     update: { initial?: number; remaining?: number }
   ) => {
-    setDeleteDialogState((prev) => {
+    setDeleteProgress((prev) => {
       const previous = prev.perGraph[uri] || {}
       const nextGraph: DeleteGraphProgress = {
         initial: update.initial ?? previous.initial ?? update.remaining,
@@ -248,170 +209,131 @@ export function GraphManager({
 
     const totals = calculateTotals(perGraph)
 
-    setDeleteDialogState({
-      open: true,
-      uris,
+    setDeleteUris(uris)
+    setDeleteProgress({
       perGraph,
-      status: 'confirm',
       totalInitial: totals.initial,
       totalRemaining: totals.remaining,
-      currentUri: undefined,
-      errorMessage: undefined
+      currentUri: undefined
     })
+    deleteDialog.open()
   }
 
   const resetDeleteDialog = () => {
-    setDeleteDialogState(createDefaultDeleteState())
+    setDeleteUris([])
+    setDeleteProgress(emptyDeleteProgress())
+    deleteDialog.close()
   }
 
-  const deleteGraphWithProgress = async (uri: string) => {
-    let initialEstimate = deleteDialogState.perGraph[uri]?.initial
-
-    try {
-      const liveCount = await getGraphTripleCount(uri)
-      if (Number.isFinite(liveCount)) {
-        initialEstimate = liveCount
-      }
-    } catch (error) {
-      console.warn('Unable to fetch triple count for graph', uri, error)
-    }
-
-    updateGraphProgress(uri, {
-      initial: initialEstimate,
-      remaining: initialEstimate
-    })
-
-    await deleteGraph(uri)
-
-    await pollUntilGraphEmpty({
-      uri,
-      getCount: getGraphTripleCount,
-      onProgress: (progress) =>
-        updateGraphProgress(uri, {
-          initial: initialEstimate,
-          remaining: progress.remaining
-        })
-    })
-  }
-
-  const startDeletion = async () => {
-    const uris = deleteDialogState.uris
+  const startDeletion = () => {
+    const uris = deleteUris
     if (uris.length === 0) return
 
-    setDeleteDialogState((prev) => ({
-      ...prev,
-      status: 'deleting',
-      errorMessage: undefined
-    }))
+    void deleteDialog.run(
+      async () => {
+        for (const uri of uris) {
+          setDeleteProgress((prev) => ({ ...prev, currentUri: uri }))
+          await deleteGraphWithProgress({
+            uri,
+            deleteGraph,
+            getGraphTripleCount,
+            initialEstimate: deleteProgress.perGraph[uri]?.initial,
+            onProgress: (update) => updateGraphProgress(uri, update)
+          })
+        }
 
-    try {
-      for (const uri of uris) {
-        setDeleteDialogState((prev) => ({ ...prev, currentUri: uri }))
-        await deleteGraphWithProgress(uri)
+        setGraphs((prev) => prev.filter((graph) => !uris.includes(graph.uri)))
+        setRowSelection({})
+      },
+      {
+        fallbackError: "Couldn't delete graph.",
+        onError: (error) => {
+          console.error('Failed during graph deletion', error)
+          const detail =
+            error instanceof Error && error.message ? error.message : undefined
+          toast.error("Couldn't delete graph.", { description: detail })
+          setDeleteProgress((prev) => ({ ...prev, currentUri: undefined }))
+        },
+        onSuccess: () => {
+          toast.success(
+            uris.length === 1
+              ? 'Graph deleted'
+              : `${uris.length} graphs deleted`
+          )
+          setDeleteProgress((prev) => ({ ...prev, currentUri: undefined }))
+        }
       }
-
-      setGraphs((prev) => prev.filter((graph) => !uris.includes(graph.uri)))
-      setRowSelection({})
-
-      setDeleteDialogState((prev) => ({
-        ...prev,
-        status: 'done',
-        currentUri: undefined
-      }))
-
-      toast.success(
-        uris.length === 1 ? 'Graph deleted' : `${uris.length} graphs deleted`
-      )
-    } catch (error) {
-      console.error('Failed during graph deletion', error)
-      const detail =
-        error instanceof Error && error.message ? error.message : undefined
-      setDeleteDialogState((prev) => ({
-        ...prev,
-        status: 'error',
-        currentUri: undefined,
-        errorMessage: detail ?? "Couldn't delete graph."
-      }))
-      toast.error("Couldn't delete graph.", { description: detail })
-    }
+    )
   }
 
   const openExportDialog = (uris: string[], fileType: GraphExportFileType) => {
     if (uris.length === 0) return
 
-    setExportDialogState({
-      open: true,
-      uris,
-      fileType,
-      status: 'confirm',
-      errorMessage: undefined
-    })
+    setExportUris(uris)
+    setExportFileType(fileType)
+    exportDialog.open()
   }
 
   const resetExportDialog = () => {
-    setExportDialogState(createDefaultExportState())
+    setExportUris([])
+    setExportFileType(null)
+    exportDialog.close()
   }
 
-  const startExport = async () => {
-    const { uris, fileType } = exportDialogState
+  const startExport = () => {
+    const uris = exportUris
+    const fileType = exportFileType
     if (uris.length === 0 || !fileType) return
 
-    setExportDialogState((prev) => ({
-      ...prev,
-      status: 'exporting',
-      errorMessage: undefined
-    }))
+    void exportDialog.run(
+      async () => {
+        const params = new URLSearchParams()
+        params.set('format', fileType.contentType)
+        uris.forEach((uri) => {
+          params.append('graph', uri)
+        })
 
-    try {
-      const params = new URLSearchParams()
-      params.set('format', fileType.contentType)
-      uris.forEach((uri) => {
-        params.append('graph', uri)
-      })
+        const response = await fetch(`/api/export?${params.toString()}`, {
+          method: 'POST'
+        })
 
-      const response = await fetch(`/api/export?${params.toString()}`, {
-        method: 'POST'
-      })
+        if (!response.ok) {
+          throw new Error(`Export failed: ${response.statusText}`)
+        }
 
-      if (!response.ok) {
-        throw new Error(`Export failed: ${response.statusText}`)
+        const blob = await response.blob()
+        const url = window.URL.createObjectURL(blob)
+
+        const filename =
+          response.headers
+            .get('Content-Disposition')
+            ?.split('filename=')?.[1]
+            ?.replace(/"/g, '') || `export-${Date.now()}.${fileType.extension}`
+
+        const a = document.createElement('a')
+        a.href = url
+        a.download = filename
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+      },
+      {
+        fallbackError: "Couldn't export graph.",
+        onError: (error) => {
+          console.error('Failed during graph export', error)
+          const detail =
+            error instanceof Error && error.message ? error.message : undefined
+          toast.error("Couldn't export graph.", { description: detail })
+        },
+        onSuccess: () => {
+          toast.success(
+            uris.length === 1
+              ? 'Graph exported'
+              : `${uris.length} graphs exported`
+          )
+        }
       }
-
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
-
-      setExportDialogState((prev) => ({
-        ...prev,
-        status: 'done'
-      }))
-
-      const filename =
-        response.headers
-          .get('Content-Disposition')
-          ?.split('filename=')?.[1]
-          ?.replace(/"/g, '') || `export-${Date.now()}.${fileType.extension}`
-
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-
-      toast.success(
-        uris.length === 1 ? 'Graph exported' : `${uris.length} graphs exported`
-      )
-    } catch (error) {
-      console.error('Failed during graph export', error)
-      const detail =
-        error instanceof Error && error.message ? error.message : undefined
-      setExportDialogState((prev) => ({
-        ...prev,
-        status: 'error',
-        errorMessage: detail ?? "Couldn't export graph."
-      }))
-      toast.error("Couldn't export graph.", { description: detail })
-    }
+    )
   }
 
   const handleDeleteGraph = (uri: string) => {
@@ -429,70 +351,42 @@ export function GraphManager({
   ) => {
     const filename = `graph.${format.extension}`
     const query = `CONSTRUCT { ?subject ?predicate ?object } WHERE { GRAPH <${uri}> { ?subject ?predicate ?object } }`
-
-    let fallbackToBlob = false
-    let fileHandle: FileSystemFileHandle | undefined
-    // The save-file picker must be requested within the click gesture while
-    // transient user activation is still valid; deferring it loses permission.
-    const pickerWindow = window as SaveFilePickerWindow
-    if ('showSaveFilePicker' in pickerWindow) {
-      try {
-        fileHandle = await pickerWindow.showSaveFilePicker?.({
-          suggestedName: filename
-        })
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          toast.info('Download cancelled')
-          return
-        }
-        fallbackToBlob = true
-      }
-    } else {
-      fallbackToBlob = true
-    }
-
     const label = shortGraphName(uri)
-    const controller = new AbortController()
-    const toastId = toast.loading(`Exporting ${label} as ${format.label}…`, {
-      action: {
-        label: 'Cancel',
-        onClick: () => controller.abort()
+
+    let toastId: string | number | undefined
+    let detail: string | undefined
+
+    const outcome = await downloadViaSavePicker({
+      filename,
+      fetcher: (signal) =>
+        fetch('/api/console/download', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, format: format.mime, filename }),
+          signal
+        }),
+      onStart: (abort) => {
+        toastId = toast.loading(`Exporting ${label} as ${format.label}…`, {
+          action: {
+            label: 'Cancel',
+            onClick: () => abort()
+          }
+        })
+      },
+      onError: (error) => {
+        console.error('Failed during graph export', error)
+        detail =
+          error instanceof Error && error.message ? error.message : undefined
       }
     })
 
-    try {
-      const response = await fetch('/api/console/download', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query, format: format.mime, filename }),
-        signal: controller.signal
-      })
-      if (!response.ok)
-        throw new Error((await response.text()) || 'Export failed')
-
-      if (!fallbackToBlob && fileHandle && response.body) {
-        const writable = await fileHandle.createWritable()
-        await response.body.pipeTo(writable)
-      } else {
-        const url = URL.createObjectURL(await response.blob())
-        const anchor = document.createElement('a')
-        anchor.href = url
-        anchor.download = filename
-        document.body.appendChild(anchor)
-        anchor.click()
-        anchor.remove()
-        URL.revokeObjectURL(url)
-      }
-
+    if (outcome === 'saved') {
       toast.success(`Exported ${label} as ${format.label}`, { id: toastId })
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        toast.info(`Export of ${label} cancelled`, { id: toastId })
-        return
-      }
-      console.error('Failed during graph export', error)
-      const detail =
-        error instanceof Error && error.message ? error.message : undefined
+    } else if (outcome === 'picker-cancelled') {
+      toast.info('Download cancelled')
+    } else if (outcome === 'aborted') {
+      toast.info(`Export of ${label} cancelled`, { id: toastId })
+    } else {
       toast.error(`Couldn't export ${label}.`, {
         description: detail,
         id: toastId
@@ -535,47 +429,30 @@ export function GraphManager({
 
   const openClearDialog = () => {
     if (!canManage) return
-    setClearDialogState({
-      open: true,
-      status: 'confirm',
-      errorMessage: undefined
-    })
+    clearDialog.open()
   }
 
-  const resetClearDialog = () => {
-    setClearDialogState(createDefaultClearState())
-  }
+  const startClearRepository = () => {
+    void clearDialog.run(
+      async () => {
+        await clearRepository()
 
-  const startClearRepository = async () => {
-    setClearDialogState((prev) => ({
-      ...prev,
-      status: 'clearing',
-      errorMessage: undefined
-    }))
-
-    try {
-      await clearRepository()
-
-      router.refresh()
-      setRowSelection({})
-
-      setClearDialogState((prev) => ({
-        ...prev,
-        status: 'done'
-      }))
-
-      toast.success('Repository cleared')
-    } catch (error) {
-      console.error('Failed to clear repository:', error)
-      const detail =
-        error instanceof Error && error.message ? error.message : undefined
-      setClearDialogState((prev) => ({
-        ...prev,
-        status: 'error',
-        errorMessage: detail ?? "Couldn't clear the repository."
-      }))
-      toast.error("Couldn't clear the repository.", { description: detail })
-    }
+        router.refresh()
+        setRowSelection({})
+      },
+      {
+        fallbackError: "Couldn't clear the repository.",
+        onError: (error) => {
+          console.error('Failed to clear repository:', error)
+          const detail =
+            error instanceof Error && error.message ? error.message : undefined
+          toast.error("Couldn't clear the repository.", { description: detail })
+        },
+        onSuccess: () => {
+          toast.success('Repository cleared')
+        }
+      }
+    )
   }
 
   const columns: ColumnDef<NamedGraph>[] = [
@@ -763,430 +640,217 @@ export function GraphManager({
     onRowSelectionChange: setRowSelection
   })
 
-  const deletionInProgress = deleteDialogState.status === 'deleting'
-  const overallProgress =
-    deleteDialogState.totalInitial > 0
-      ? Math.min(
-          100,
-          Math.round(
-            ((deleteDialogState.totalInitial -
-              deleteDialogState.totalRemaining) /
-              deleteDialogState.totalInitial) *
-              100
-          )
-        )
-      : 100
-
-  const clearingInProgress = clearDialogState.status === 'clearing'
-  const exportingInProgress = exportDialogState.status === 'exporting'
+  const deleteStatus = deleteDialog.state.status
+  const clearStatus = clearDialog.state.status
+  const exportStatus = exportDialog.state.status
 
   return (
     <div className="relative space-y-6 pb-24">
-      <Dialog
-        open={deleteDialogState.open}
-        onOpenChange={(open) => {
-          if (!open && !deletionInProgress) {
-            resetDeleteDialog()
-          }
-        }}
+      <AsyncConfirmDialog
+        state={deleteDialog.state}
+        title={
+          deleteUris.length > 1
+            ? `Delete ${deleteUris.length} graphs?`
+            : 'Delete graph?'
+        }
+        description={
+          deleteStatus === 'confirm'
+            ? deleteUris.length === 1
+              ? 'All data in this graph is permanently deleted. This cannot be undone.'
+              : 'All data in these graphs is permanently deleted. This cannot be undone.'
+            : 'Deleting data. This may take a few moments for large graphs.'
+        }
+        confirmLabel={
+          <>
+            Delete
+            {deleteUris.length > 1 ? ` ${deleteUris.length} graphs` : ' graph'}
+          </>
+        }
+        busyLabel="Deleting…"
+        confirmVariant="destructive"
+        confirmIcon={<TrashIcon />}
+        errorTitle="Couldn't delete graph"
+        onConfirm={startDeletion}
+        onRetry={startDeletion}
+        onClose={resetDeleteDialog}
       >
-        <DialogContent showCloseButton={!deletionInProgress}>
-          <DialogHeader>
-            <DialogTitle>
-              {deleteDialogState.uris.length > 1
-                ? `Delete ${deleteDialogState.uris.length} graphs?`
-                : 'Delete graph?'}
-            </DialogTitle>
-            <DialogDescription>
-              {deleteDialogState.status === 'confirm'
-                ? deleteDialogState.uris.length === 1
-                  ? 'All data in this graph is permanently deleted. This cannot be undone.'
-                  : 'All data in these graphs is permanently deleted. This cannot be undone.'
-                : 'Deleting data. This may take a few moments for large graphs.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            {deleteDialogState.status !== 'confirm' && (
-              <div className="rounded-md border bg-muted/60 p-4 space-y-2">
-                <div className="flex items-center justify-between text-sm font-semibold">
-                  <span>Progress</span>
-                  <span className="text-muted-foreground text-xs">
-                    {overallProgress}%
+        {deleteStatus !== 'confirm' && (
+          <div className="rounded-md border bg-muted/60 p-4 space-y-2">
+            <div className="flex items-center justify-between text-sm font-semibold">
+              <span>Progress</span>
+              <span className="text-muted-foreground text-xs">
+                {overallProgressPercent(
+                  deleteProgress.totalInitial,
+                  deleteProgress.totalRemaining
+                )}
+                %
+              </span>
+            </div>
+            <Progress
+              value={overallProgressPercent(
+                deleteProgress.totalInitial,
+                deleteProgress.totalRemaining
+              )}
+            />
+            <p className="text-muted-foreground text-sm">
+              {deleteStatus === 'done' ? (
+                <span className="font-medium">Deletion complete</span>
+              ) : deleteProgress.currentUri ? (
+                <>
+                  <span className="font-medium">Deleting:</span>{' '}
+                  <span className="font-mono text-xs">
+                    {deleteProgress.currentUri}
                   </span>
-                </div>
-                <Progress value={overallProgress} />
-                <p className="text-muted-foreground text-sm">
-                  {deleteDialogState.status === 'done' ? (
-                    <span className="font-medium">Deletion complete</span>
-                  ) : deleteDialogState.currentUri ? (
-                    <>
-                      <span className="font-medium">Deleting:</span>{' '}
-                      <span className="font-mono text-xs">
-                        {deleteDialogState.currentUri}
-                      </span>
-                    </>
-                  ) : (
-                    'Preparing deletion…'
-                  )}
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-2 rounded-md border p-3">
-              <div className="text-sm font-semibold">
-                {deleteDialogState.status === 'confirm'
-                  ? `${deleteDialogState.uris.length} graph${deleteDialogState.uris.length === 1 ? '' : 's'} will be deleted`
-                  : `Deleting ${deleteDialogState.uris.length} graph${deleteDialogState.uris.length === 1 ? '' : 's'}`}
-              </div>
-              <div className="max-h-64 space-y-2 overflow-y-auto">
-                {deleteDialogState.uris.map((uri) => {
-                  const progress = deleteDialogState.perGraph[uri]
-                  const initial = progress?.initial
-                  const remaining =
-                    typeof progress?.remaining === 'number'
-                      ? Math.max(progress.remaining, 0)
-                      : undefined
-
-                  const percent = (() => {
-                    if (typeof initial === 'number' && initial > 0) {
-                      const value =
-                        ((initial - (remaining ?? initial)) / initial) * 100
-                      return Math.min(100, Math.max(0, Math.round(value)))
-                    }
-                    if (remaining === 0) return 100
-                    return undefined
-                  })()
-
-                  return (
-                    <div
-                      key={uri}
-                      className="rounded-md border bg-background/50 p-3 shadow-sm"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-mono text-xs break-all">{uri}</p>
-                        {typeof initial === 'number' && (
-                          <Badge
-                            variant="secondary"
-                            className="bg-primary/10 text-primary"
-                          >
-                            {initial.toLocaleString()} triples
-                          </Badge>
-                        )}
-                      </div>
-                      {deleteDialogState.status !== 'confirm' && (
-                        <div className="mt-2 flex items-center justify-between text-xs text-muted-foreground">
-                          <span>
-                            {typeof remaining === 'number'
-                              ? remaining === 0
-                                ? 'Complete'
-                                : `${remaining.toLocaleString()} triples left`
-                              : 'Counting triples…'}
-                          </span>
-                          {percent !== undefined && <span>{percent}%</span>}
-                        </div>
-                      )}
-                      {deleteDialogState.status !== 'confirm' && (
-                        <Progress value={percent ?? 5} className="mt-1 h-1" />
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            {deleteDialogState.status === 'error' && (
-              <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
-                <p className="font-semibold mb-1">Couldn't delete graph</p>
-                <p className="text-xs">
-                  {deleteDialogState.errorMessage || 'Try again.'}
-                </p>
-              </div>
-            )}
-
-            {deleteDialogState.status === 'done' && (
-              <div className="border-green-500/40 bg-green-500/10 text-green-600 rounded-md border p-3 text-sm">
-                <p className="font-semibold">Deleted</p>
-                <p className="text-xs mt-1">
-                  {deleteDialogState.uris.length === 1
-                    ? 'The graph has been permanently removed.'
-                    : `All ${deleteDialogState.uris.length} graphs have been permanently removed.`}
-                </p>
-              </div>
-            )}
+                </>
+              ) : (
+                'Preparing deletion…'
+              )}
+            </p>
           </div>
+        )}
 
-          <DialogFooter>
-            {deleteDialogState.status === 'confirm' && (
-              <>
-                <Button variant="outline" onClick={resetDeleteDialog}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={startDeletion}
-                  disabled={deleteDialogState.uris.length === 0}
-                >
-                  <TrashIcon />
-                  Delete
-                  {deleteDialogState.uris.length > 1
-                    ? ` ${deleteDialogState.uris.length} graphs`
-                    : ' graph'}
-                </Button>
-              </>
-            )}
+        <div className="space-y-2 rounded-md border p-3">
+          <div className="text-sm font-semibold">
+            {deleteStatus === 'confirm'
+              ? `${deleteUris.length} graph${deleteUris.length === 1 ? '' : 's'} will be deleted`
+              : `Deleting ${deleteUris.length} graph${deleteUris.length === 1 ? '' : 's'}`}
+          </div>
+          <div className="max-h-64 space-y-2 overflow-y-auto">
+            {deleteUris.map((uri) => (
+              <DeleteGraphRow
+                key={uri}
+                uri={uri}
+                progress={deleteProgress.perGraph[uri]}
+                showProgress={deleteStatus !== 'confirm'}
+              />
+            ))}
+          </div>
+        </div>
 
-            {deleteDialogState.status === 'deleting' && (
-              <>
-                <Button variant="outline" disabled>
-                  Cancel
-                </Button>
-                <Button variant="destructive" disabled>
-                  <Loader2Icon className="animate-spin" />
-                  Deleting…
-                </Button>
-              </>
-            )}
+        {deleteStatus === 'done' && (
+          <div className="border-green-500/40 bg-green-500/10 text-green-600 rounded-md border p-3 text-sm">
+            <p className="font-semibold">Deleted</p>
+            <p className="text-xs mt-1">
+              {deleteUris.length === 1
+                ? 'The graph has been permanently removed.'
+                : `All ${deleteUris.length} graphs have been permanently removed.`}
+            </p>
+          </div>
+        )}
+      </AsyncConfirmDialog>
 
-            {deleteDialogState.status === 'done' && (
-              <Button onClick={resetDeleteDialog}>Close</Button>
-            )}
-
-            {deleteDialogState.status === 'error' && (
-              <>
-                <Button variant="outline" onClick={resetDeleteDialog}>
-                  Close
-                </Button>
-                <Button variant="destructive" onClick={startDeletion}>
-                  <TrashIcon /> Retry
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={clearDialogState.open}
-        onOpenChange={(open) => {
-          if (!open && !clearingInProgress) {
-            resetClearDialog()
-          }
-        }}
+      <AsyncConfirmDialog
+        state={clearDialog.state}
+        title="Clear the entire repository?"
+        description={
+          clearStatus === 'confirm'
+            ? 'This permanently deletes all RDF data in the repository. This cannot be undone.'
+            : 'Clearing the repository. This may take a few moments.'
+        }
+        confirmLabel="Clear repository"
+        busyLabel="Clearing…"
+        confirmVariant="destructive"
+        confirmIcon={<TrashIcon />}
+        errorTitle="Couldn't clear the repository"
+        onConfirm={startClearRepository}
+        onRetry={startClearRepository}
+        onClose={clearDialog.close}
       >
-        <DialogContent showCloseButton={!clearingInProgress}>
-          <DialogHeader>
-            <DialogTitle>Clear the entire repository?</DialogTitle>
-            <DialogDescription>
-              {clearDialogState.status === 'confirm'
-                ? 'This permanently deletes all RDF data in the repository. This cannot be undone.'
-                : 'Clearing the repository. This may take a few moments.'}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            {clearDialogState.status === 'clearing' && (
-              <div className="flex items-center justify-center space-x-3 rounded-md border bg-muted/60 p-6">
-                <Loader2Icon className="h-5 w-5 animate-spin text-muted-foreground" />
-                <p className="text-sm font-medium">Clearing repository…</p>
-              </div>
-            )}
-
-            {clearDialogState.status === 'error' && (
-              <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
-                <p className="font-semibold mb-1">
-                  Couldn't clear the repository
-                </p>
-                <p className="text-xs">
-                  {clearDialogState.errorMessage || 'Try again.'}
-                </p>
-              </div>
-            )}
-
-            {clearDialogState.status === 'done' && (
-              <div className="border-green-500/40 bg-green-500/10 text-green-600 rounded-md border p-3 text-sm">
-                <p className="font-semibold">Repository cleared</p>
-                <p className="text-xs mt-1">
-                  All RDF data has been permanently removed.
-                </p>
-              </div>
-            )}
+        {clearStatus === 'busy' && (
+          <div className="flex items-center justify-center space-x-3 rounded-md border bg-muted/60 p-6">
+            <Loader2Icon className="h-5 w-5 animate-spin text-muted-foreground" />
+            <p className="text-sm font-medium">Clearing repository…</p>
           </div>
+        )}
 
-          <DialogFooter>
-            {clearDialogState.status === 'confirm' && (
-              <>
-                <Button variant="outline" onClick={resetClearDialog}>
-                  Cancel
-                </Button>
-                <Button variant="destructive" onClick={startClearRepository}>
-                  <TrashIcon />
-                  Clear repository
-                </Button>
-              </>
-            )}
+        {clearStatus === 'done' && (
+          <div className="border-green-500/40 bg-green-500/10 text-green-600 rounded-md border p-3 text-sm">
+            <p className="font-semibold">Repository cleared</p>
+            <p className="text-xs mt-1">
+              All RDF data has been permanently removed.
+            </p>
+          </div>
+        )}
+      </AsyncConfirmDialog>
 
-            {clearDialogState.status === 'clearing' && (
-              <>
-                <Button variant="outline" disabled>
-                  Cancel
-                </Button>
-                <Button variant="destructive" disabled>
-                  <Loader2Icon className="animate-spin" />
-                  Clearing…
-                </Button>
-              </>
-            )}
-
-            {clearDialogState.status === 'done' && (
-              <Button onClick={resetClearDialog}>Close</Button>
-            )}
-
-            {clearDialogState.status === 'error' && (
-              <>
-                <Button variant="outline" onClick={resetClearDialog}>
-                  Close
-                </Button>
-                <Button variant="destructive" onClick={startClearRepository}>
-                  <TrashIcon /> Retry
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={exportDialogState.open}
-        onOpenChange={(open) => {
-          if (!open && !exportingInProgress) {
-            resetExportDialog()
-          }
-        }}
+      <AsyncConfirmDialog
+        state={exportDialog.state}
+        title={
+          exportStatus === 'confirm'
+            ? exportUris.length > 1
+              ? `Export ${exportUris.length} graphs?`
+              : 'Export graph?'
+            : exportStatus === 'busy'
+              ? 'Exporting graphs…'
+              : exportStatus === 'done'
+                ? 'Export ready'
+                : "Couldn't export graph"
+        }
+        description={
+          <>
+            {exportStatus === 'confirm' &&
+              `Export ${exportUris.length} graph${exportUris.length === 1 ? '' : 's'} as ${exportFileType?.name}. ${exportUris.length > 1 ? 'The download will be a ZIP archive.' : ''}`}
+            {exportStatus === 'busy' &&
+              'Preparing your export. This may take a few moments for large graphs.'}
+            {exportStatus === 'done' &&
+              'The download should start automatically.'}
+            {exportStatus === 'error' && "Couldn't prepare the export."}
+          </>
+        }
+        confirmLabel={
+          <>
+            Export
+            {exportUris.length > 1 ? ` ${exportUris.length} graphs` : ' graph'}
+          </>
+        }
+        busyLabel="Exporting…"
+        confirmIcon={<UploadIcon />}
+        errorTitle="Couldn't export graph"
+        onConfirm={startExport}
+        onRetry={startExport}
+        onClose={resetExportDialog}
       >
-        <DialogContent showCloseButton={!exportingInProgress}>
-          <DialogHeader>
-            <DialogTitle>
-              {exportDialogState.status === 'confirm'
-                ? exportDialogState.uris.length > 1
-                  ? `Export ${exportDialogState.uris.length} graphs?`
-                  : 'Export graph?'
-                : exportDialogState.status === 'exporting'
-                  ? 'Exporting graphs…'
-                  : exportDialogState.status === 'done'
-                    ? 'Export ready'
-                    : "Couldn't export graph"}
-            </DialogTitle>
-            <DialogDescription>
-              {exportDialogState.status === 'confirm' &&
-                `Export ${exportDialogState.uris.length} graph${exportDialogState.uris.length === 1 ? '' : 's'} as ${exportDialogState.fileType?.name}. ${exportDialogState.uris.length > 1 ? 'The download will be a ZIP archive.' : ''}`}
-              {exportDialogState.status === 'exporting' &&
-                'Preparing your export. This may take a few moments for large graphs.'}
-              {exportDialogState.status === 'done' &&
-                'The download should start automatically.'}
-              {exportDialogState.status === 'error' &&
-                "Couldn't prepare the export."}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4">
-            {exportDialogState.status === 'exporting' && (
-              <div className="rounded-md border bg-muted/60 p-4 space-y-3">
-                <div className="flex items-center justify-center space-x-3">
-                  <Loader2Icon className="h-5 w-5 animate-spin text-primary" />
-                  <p className="text-sm font-medium">Preparing export…</p>
-                </div>
-                <Progress value={undefined} className="h-2" />
-                <p className="text-muted-foreground text-xs text-center">
-                  Exporting {exportDialogState.uris.length} graph
-                  {exportDialogState.uris.length === 1 ? '' : 's'}…
-                </p>
-              </div>
-            )}
-
-            <div className="space-y-2 rounded-md border p-3">
-              <div className="text-sm font-semibold">
-                {exportDialogState.uris.length} graph
-                {exportDialogState.uris.length === 1 ? '' : 's'}
-                {exportDialogState.fileType &&
-                  ` · ${exportDialogState.fileType.name}`}
-              </div>
-              <div className="max-h-48 space-y-1 overflow-y-auto">
-                {exportDialogState.uris.map((uri) => (
-                  <div
-                    key={uri}
-                    className="rounded-md bg-background/50 px-3 py-2 text-xs font-mono break-all"
-                  >
-                    {uri}
-                  </div>
-                ))}
-              </div>
+        {exportStatus === 'busy' && (
+          <div className="rounded-md border bg-muted/60 p-4 space-y-3">
+            <div className="flex items-center justify-center space-x-3">
+              <Loader2Icon className="h-5 w-5 animate-spin text-primary" />
+              <p className="text-sm font-medium">Preparing export…</p>
             </div>
-
-            {exportDialogState.status === 'error' && (
-              <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-md border p-3 text-sm">
-                <p className="font-semibold mb-1">Couldn't export graph</p>
-                <p className="text-xs">
-                  {exportDialogState.errorMessage || 'Try again.'}
-                </p>
-              </div>
-            )}
-
-            {exportDialogState.status === 'done' && (
-              <div className="border-green-500/40 bg-green-500/10 text-green-600 rounded-md border p-3 text-sm">
-                <p className="font-semibold">Export ready</p>
-                <p className="text-xs mt-1">
-                  The download should start automatically.
-                </p>
-              </div>
-            )}
+            <Progress value={undefined} className="h-2" />
+            <p className="text-muted-foreground text-xs text-center">
+              Exporting {exportUris.length} graph
+              {exportUris.length === 1 ? '' : 's'}…
+            </p>
           </div>
+        )}
 
-          <DialogFooter>
-            {exportDialogState.status === 'confirm' && (
-              <>
-                <Button variant="outline" onClick={resetExportDialog}>
-                  Cancel
-                </Button>
-                <Button onClick={startExport}>
-                  <UploadIcon />
-                  Export
-                  {exportDialogState.uris.length > 1
-                    ? ` ${exportDialogState.uris.length} graphs`
-                    : ' graph'}
-                </Button>
-              </>
-            )}
+        <div className="space-y-2 rounded-md border p-3">
+          <div className="text-sm font-semibold">
+            {exportUris.length} graph
+            {exportUris.length === 1 ? '' : 's'}
+            {exportFileType && ` · ${exportFileType.name}`}
+          </div>
+          <div className="max-h-48 space-y-1 overflow-y-auto">
+            {exportUris.map((uri) => (
+              <div
+                key={uri}
+                className="rounded-md bg-background/50 px-3 py-2 text-xs font-mono break-all"
+              >
+                {uri}
+              </div>
+            ))}
+          </div>
+        </div>
 
-            {exportDialogState.status === 'exporting' && (
-              <>
-                <Button variant="outline" disabled>
-                  Cancel
-                </Button>
-                <Button disabled>
-                  <Loader2Icon className="animate-spin" />
-                  Exporting…
-                </Button>
-              </>
-            )}
-
-            {exportDialogState.status === 'done' && (
-              <Button onClick={resetExportDialog}>Close</Button>
-            )}
-
-            {exportDialogState.status === 'error' && (
-              <>
-                <Button variant="outline" onClick={resetExportDialog}>
-                  Close
-                </Button>
-                <Button onClick={startExport}>
-                  <UploadIcon /> Retry
-                </Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        {exportStatus === 'done' && (
+          <div className="border-green-500/40 bg-green-500/10 text-green-600 rounded-md border p-3 text-sm">
+            <p className="font-semibold">Export ready</p>
+            <p className="text-xs mt-1">
+              The download should start automatically.
+            </p>
+          </div>
+        )}
+      </AsyncConfirmDialog>
 
       {graphs.length === 0 ? (
         <Card className="border-dashed">

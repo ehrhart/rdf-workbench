@@ -56,3 +56,56 @@ export async function pollUntilGraphEmpty(
     `Graph deletion did not finish. ${uri} still contains data. Retry the deletion.`
   )
 }
+
+export interface DeleteGraphWithProgressOptions {
+  uri: string
+  deleteGraph: (uri: string) => Promise<void>
+  getGraphTripleCount: (uri: string) => Promise<number>
+  /** A stale triple count to show until the live count arrives. */
+  initialEstimate?: number
+  onProgress?: (progress: { initial?: number; remaining?: number }) => void
+  /** Polling knobs, forwarded to pollUntilGraphEmpty (mainly for tests). */
+  intervalMs?: number
+  maxAttempts?: number
+  maxConsecutiveFailures?: number
+  sleep?: (ms: number) => Promise<void>
+}
+
+/**
+ * Deletes one graph while reporting progress: refreshes the initial estimate
+ * with a live count, deletes, then polls until the graph is empty.
+ */
+export async function deleteGraphWithProgress(
+  options: DeleteGraphWithProgressOptions
+): Promise<void> {
+  const { uri, onProgress } = options
+  const deleteGraphAction = options.deleteGraph
+  let initialEstimate = options.initialEstimate
+
+  try {
+    const liveCount = await options.getGraphTripleCount(uri)
+    if (Number.isFinite(liveCount)) {
+      initialEstimate = liveCount
+    }
+  } catch (error) {
+    console.warn('Unable to fetch triple count for graph', uri, error)
+  }
+
+  onProgress?.({ initial: initialEstimate, remaining: initialEstimate })
+
+  await deleteGraphAction(uri)
+
+  await pollUntilGraphEmpty({
+    uri,
+    getCount: options.getGraphTripleCount,
+    onProgress: (progress) =>
+      onProgress?.({
+        initial: initialEstimate,
+        remaining: progress.remaining
+      }),
+    intervalMs: options.intervalMs,
+    maxAttempts: options.maxAttempts,
+    maxConsecutiveFailures: options.maxConsecutiveFailures,
+    sleep: options.sleep
+  })
+}
