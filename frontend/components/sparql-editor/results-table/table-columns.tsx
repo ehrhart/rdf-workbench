@@ -24,7 +24,6 @@ import {
 import { INDEX_COLUMN_ID } from './table-utils'
 
 export interface SparqlResultRow {
-  __index: number
   [variable: string]: SparqlBindingValue | null | number
 }
 
