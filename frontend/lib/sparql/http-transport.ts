@@ -10,14 +10,6 @@ import { TABULAR_FORMATS } from '@/lib/sparql/negotiation'
 import { normalizeSparqlJsonResult } from '@/lib/sparql/results'
 import type { SparqlQueryResult } from '@/types'
 
-/**
- * One parameterized HTTP SPARQL transport. The three provider transports
- * (spec, virtuoso, qlever) differ only in the flags below; this module
- * owns the shared timeout/abort plumbing, the forwardParams merge, the
- * execute body, the JSON-content-type guard, and the download()
- * pass-through, each written once.
- */
-
 export interface HttpSparqlConnection {
   label: string
   endpoint: string
