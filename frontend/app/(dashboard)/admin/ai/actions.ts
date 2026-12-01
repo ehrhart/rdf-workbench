@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { type ActionResult, toMessage } from '@/lib/action-result'
 import { type AiSettings, saveAiSettings } from '@/lib/ai/ai-settings'
-import { getWorkbenchRuntime, requireAnyFeature } from '@/lib/runtime'
+import { requireAdminPrincipal } from '@/lib/runtime'
 import { getSettingEntries } from '@/lib/settings/registry'
 import { resetSettingValue, saveSettingValues } from '@/lib/settings/store'
 
@@ -16,10 +16,9 @@ export async function saveAiTuning(
   value: number
 ): Promise<ActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin' || principal.mustChangePassword) {
-      throw new Error('Only administrators can change AI settings')
-    }
+    const principal = await requireAdminPrincipal({
+      message: 'Only administrators can change AI settings'
+    })
     if (!isAiTuningKey(key)) {
       throw new Error(`Unknown AI setting "${key}"`)
     }
@@ -36,10 +35,9 @@ export async function saveAiTuning(
 
 export async function resetAiTuning(key: string): Promise<ActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin' || principal.mustChangePassword) {
-      throw new Error('Only administrators can change AI settings')
-    }
+    const principal = await requireAdminPrincipal({
+      message: 'Only administrators can change AI settings'
+    })
     if (!isAiTuningKey(key)) {
       throw new Error(`Unknown AI setting "${key}"`)
     }
@@ -58,11 +56,10 @@ export async function saveAiSettingsAction(
   input: AiSettings
 ): Promise<ActionResult> {
   try {
-    await requireAnyFeature(['ai-ask'])
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin') {
-      throw new Error('Only administrators can change AI settings')
-    }
+    await requireAdminPrincipal({
+      feature: 'ai-ask',
+      message: 'Only administrators can change AI settings'
+    })
     await saveAiSettings(input)
     revalidatePath('/admin/ai')
     return { ok: true, message: 'AI settings saved' }

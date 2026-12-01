@@ -8,7 +8,7 @@ import {
   saveAppearanceAsset,
   saveAppearanceSettings
 } from '@/lib/appearance/appearance-settings'
-import { getWorkbenchRuntime } from '@/lib/runtime'
+import { requireAdminPrincipal } from '@/lib/runtime'
 
 export interface LogoActionResult {
   ok: boolean
@@ -20,10 +20,9 @@ export async function saveAppearanceSettingsAction(
   input: AppearanceSettings
 ): Promise<ActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin') {
-      throw new Error('Only administrators can change appearance settings')
-    }
+    await requireAdminPrincipal({
+      message: 'Only administrators can change appearance settings'
+    })
     await saveAppearanceSettings(input)
     revalidatePath('/admin/appearance')
     revalidatePath('/', 'layout')
@@ -40,10 +39,9 @@ export async function uploadLogoAction(
   dataUrl: string
 ): Promise<LogoActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin') {
-      throw new Error('Only administrators can change appearance settings')
-    }
+    await requireAdminPrincipal({
+      message: 'Only administrators can change appearance settings'
+    })
     const { updatedAt } = await saveAppearanceAsset('logo', dataUrl)
     revalidatePath('/admin/appearance')
     revalidatePath('/', 'layout')
@@ -58,10 +56,9 @@ export async function uploadLogoAction(
 
 export async function removeLogoAction(): Promise<LogoActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin') {
-      throw new Error('Only administrators can change appearance settings')
-    }
+    await requireAdminPrincipal({
+      message: 'Only administrators can change appearance settings'
+    })
     await removeAppearanceAsset('logo')
     revalidatePath('/admin/appearance')
     revalidatePath('/', 'layout')

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { type ActionResult, toMessage } from '@/lib/action-result'
-import { getWorkbenchRuntime } from '@/lib/runtime'
+import { requireAdminPrincipal } from '@/lib/runtime'
 import { getSettingEntries } from '@/lib/settings/registry'
 import { resetSettingValue, saveSettingValues } from '@/lib/settings/store'
 
@@ -15,10 +15,9 @@ export async function saveAccessFlag(
   value: boolean
 ): Promise<ActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin' || principal.mustChangePassword) {
-      throw new Error('Only administrators can change access settings')
-    }
+    const principal = await requireAdminPrincipal({
+      message: 'Only administrators can change access settings'
+    })
     if (!isAccessSettingKey(key)) {
       throw new Error(`Unknown access setting "${key}"`)
     }
@@ -36,10 +35,9 @@ export async function saveAccessFlag(
 
 export async function resetAccessFlag(key: string): Promise<ActionResult> {
   try {
-    const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
-    if (principal?.role !== 'admin' || principal.mustChangePassword) {
-      throw new Error('Only administrators can change access settings')
-    }
+    const principal = await requireAdminPrincipal({
+      message: 'Only administrators can change access settings'
+    })
     if (!isAccessSettingKey(key)) {
       throw new Error(`Unknown access setting "${key}"`)
     }

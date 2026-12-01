@@ -10,7 +10,7 @@ import {
   setLocalUserDisabled,
   setLocalUserRole
 } from '@/lib/local-auth'
-import { requireAnyFeature } from '@/lib/runtime'
+import { requireAdminPrincipal } from '@/lib/runtime'
 
 export type CreateUserActionResult =
   | { ok: true; mode: 'manual'; message: string }
@@ -21,7 +21,7 @@ export async function createUserAction(
   input: CreateUserInput
 ): Promise<CreateUserActionResult> {
   try {
-    await requireAnyFeature(['user-admin'])
+    await requireAdminPrincipal({ feature: 'user-admin' })
     const receipt: CreateUserReceipt = await createLocalUser(input)
     revalidatePath('/admin/users')
     return receipt.mode === 'temporary'
@@ -49,7 +49,7 @@ export async function setUserDisabledAction(
   disabled: boolean
 ): Promise<ActionResult> {
   try {
-    await requireAnyFeature(['user-admin'])
+    await requireAdminPrincipal({ feature: 'user-admin' })
     await setLocalUserDisabled(userId, disabled)
     revalidatePath('/admin/users')
     return { ok: true, message: disabled ? 'User disabled' : 'User enabled' }
@@ -66,7 +66,7 @@ export async function setUserRoleAction(
   role: 'admin' | 'user'
 ): Promise<ActionResult> {
   try {
-    await requireAnyFeature(['user-admin'])
+    await requireAdminPrincipal({ feature: 'user-admin' })
     await setLocalUserRole(userId, role)
     revalidatePath('/admin/users')
     return {
@@ -92,7 +92,7 @@ export async function resetUserPasswordAction(
   userId: string
 ): Promise<ResetUserPasswordActionResult> {
   try {
-    await requireAnyFeature(['user-admin'])
+    await requireAdminPrincipal({ feature: 'user-admin' })
     const oneTimePassword = await resetLocalUserPassword(userId)
     revalidatePath('/admin/users')
     return {

@@ -3,19 +3,14 @@
 import { revalidatePath } from 'next/cache'
 import { type ActionResult, toMessage } from '@/lib/action-result'
 import { validateDereferencePath } from '@/lib/dereference/rules'
-import { getWorkbenchRuntime, requireFeature } from '@/lib/runtime'
-
-async function requireDereferenceAdmin(): Promise<void> {
-  await requireFeature('dereference')
-  await (await getWorkbenchRuntime()).auth.requireRole('admin')
-}
+import { getWorkbenchRuntime, requireAdminPrincipal } from '@/lib/runtime'
 
 export async function createDereferencePathAction(
   path: string
 ): Promise<ActionResult> {
   try {
     const runtime = await getWorkbenchRuntime()
-    await requireDereferenceAdmin()
+    await requireAdminPrincipal({ feature: 'dereference' })
     const validated = validateDereferencePath(path, runtime.provider)
     await runtime.dereference.create(validated)
     revalidatePath('/admin/dereference')
@@ -34,7 +29,7 @@ export async function renameDereferencePathAction(
 ): Promise<ActionResult> {
   try {
     const runtime = await getWorkbenchRuntime()
-    await requireDereferenceAdmin()
+    await requireAdminPrincipal({ feature: 'dereference' })
     const validated = validateDereferencePath(newPath, runtime.provider)
     await runtime.dereference.rename(oldPath, validated)
     revalidatePath('/admin/dereference')
@@ -55,7 +50,7 @@ export async function removeDereferencePathAction(
 ): Promise<ActionResult> {
   try {
     const runtime = await getWorkbenchRuntime()
-    await requireDereferenceAdmin()
+    await requireAdminPrincipal({ feature: 'dereference' })
     await runtime.dereference.remove(path)
     revalidatePath('/admin/dereference')
     return { ok: true, message: `Path "/${path.trim()}" removed` }

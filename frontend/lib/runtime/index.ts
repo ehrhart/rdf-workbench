@@ -4,9 +4,11 @@ import { notFound, redirect } from 'next/navigation'
 import type { AccessLevel } from '@/config/access'
 import { PASSWORD_CHANGE_PATH } from '@/config/access'
 import { getAccessFlags } from '@/lib/access/access-flags'
+import { AuthError } from '@/lib/errors'
 import { getRuntimeConfig } from './config'
 import type {
   FeatureId,
+  Principal,
   TriplestoreProvider,
   WorkbenchRuntime
 } from './contracts'
@@ -54,6 +56,23 @@ export async function requireAnyFeature(
   features: readonly FeatureId[]
 ): Promise<void> {
   if (!(await hasAnyFeature(features))) notFound()
+}
+
+export async function requireAdminPrincipal(
+  options: { feature?: FeatureId; message?: string } = {}
+): Promise<Principal> {
+  if (options.feature !== undefined) {
+    await requireFeature(options.feature)
+  }
+
+  const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
+  if (principal?.role !== 'admin') {
+    throw new AuthError(options.message ?? 'Administrator access required')
+  }
+  if (principal.mustChangePassword) {
+    throw new AuthError('Password change required')
+  }
+  return principal
 }
 
 /**
