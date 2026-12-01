@@ -98,17 +98,11 @@ export type ConversationOwnerGuard =
   | { ownerId?: undefined; response: NextResponse }
 
 export async function requireConversationOwner(): Promise<ConversationOwnerGuard> {
-  const resolved = await resolvePrincipal()
-  if (resolved.response) return { response: resolved.response }
-  const principal = resolved.principal?.mustChangePassword
-    ? null
-    : resolved.principal
-  if (principal) return { ownerId: principal.id }
-  const { allowAnonymousAsk } = await getAccessFlags()
-  if (!allowAnonymousAsk) {
-    return { response: unauthenticatedResponse() }
-  }
-  return { ownerId: ANONYMOUS_OWNER_ID }
+  const ask = await requireAskPrincipal()
+  if (ask.response) return { response: ask.response }
+  return ask.principal
+    ? { ownerId: ask.principal.id }
+    : { ownerId: ANONYMOUS_OWNER_ID }
 }
 
 /**
