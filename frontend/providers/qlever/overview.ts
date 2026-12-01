@@ -30,8 +30,12 @@ async function fetchJson(
 export async function getQleverEndpointOverview(): Promise<EndpointOverview> {
   const [ping, stats, settings] = await Promise.all([
     fetch(endpointUrl('ping'), { cache: 'no-store' }),
-    fetchJson(endpointUrl('', '?cmd=stats')),
-    fetchJson(endpointUrl('', '?cmd=get-settings'))
+    fetchJson(
+      endpointUrl('', new URLSearchParams({ cmd: 'stats' }).toString())
+    ),
+    fetchJson(
+      endpointUrl('', new URLSearchParams({ cmd: 'get-settings' }).toString())
+    )
   ])
 
   return {

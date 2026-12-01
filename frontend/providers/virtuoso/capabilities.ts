@@ -2,7 +2,7 @@
 
 import { ConnectionError } from '@/lib/errors'
 import { tryCatch } from '@/lib/result'
-import { dedupeSuggestions } from '@/lib/sparql/suggestions'
+import { finalizeSuggestions } from '@/lib/sparql/suggestions'
 import type { EndpointStats, NamedGraph, ResourceSuggestion } from '@/types'
 import { executeIsqlCommand } from './odbc-connection'
 import { virtuosoSparqlTransport } from './sparql'
@@ -52,7 +52,7 @@ export async function getResourceSuggestions(
 
   // One resource can match through several indexed literals; the UI keys
   // suggestion rows by resource, so later duplicates would collide.
-  return dedupeSuggestions(
+  return finalizeSuggestions(
     result.data.bindings.map((binding) => ({
       id: '',
       resource: binding.resource?.value || '',
@@ -61,11 +61,7 @@ export async function getResourceSuggestions(
       rank: 0,
       graph: binding.graph?.value || ''
     }))
-  ).map((suggestion, index) => ({
-    ...suggestion,
-    id: String(index),
-    rank: index
-  }))
+  )
 }
 
 export async function getPrefixes(): Promise<Record<string, string>> {

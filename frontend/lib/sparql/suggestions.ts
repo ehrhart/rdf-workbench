@@ -16,3 +16,13 @@ export function dedupeSuggestions(
     return true
   })
 }
+
+export function finalizeSuggestions(
+  suggestions: ResourceSuggestion[]
+): ResourceSuggestion[] {
+  return dedupeSuggestions(suggestions).map((suggestion, index) => ({
+    ...suggestion,
+    id: String(index),
+    rank: index
+  }))
+}

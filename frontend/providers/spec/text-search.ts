@@ -5,7 +5,7 @@ import type {
   TextSearchAdapter
 } from '@/lib/runtime/contracts'
 import { buildExcerpt } from '@/lib/sparql/excerpt'
-import { dedupeSuggestions } from '@/lib/sparql/suggestions'
+import { finalizeSuggestions } from '@/lib/sparql/suggestions'
 import type { ResourceSuggestion } from '@/types'
 
 function escapeTerm(term: string): string {
@@ -31,7 +31,7 @@ export function createSpecTextSearch(
       `)
       if (result.kind !== 'bindings') return []
 
-      return dedupeSuggestions(
+      return finalizeSuggestions(
         result.bindings.map((binding) => ({
           id: '',
           resource: binding.resource?.value ?? '',
@@ -40,11 +40,7 @@ export function createSpecTextSearch(
           rank: 0,
           graph: ''
         }))
-      ).map((suggestion, index) => ({
-        ...suggestion,
-        id: String(index),
-        rank: index
-      }))
+      )
     }
   }
 }

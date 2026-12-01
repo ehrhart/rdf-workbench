@@ -8,7 +8,7 @@ import { registryQueryMonitor, withQueryMonitoring } from '@/lib/query-monitor'
 import type { FeatureId, WorkbenchRuntime } from '@/lib/runtime/contracts'
 import { computeFeatures } from '@/lib/runtime/features'
 import { savedQueryRepository } from '@/lib/saved-queries'
-import { qleverGraphReader } from './graphs'
+import { createSpecGraphReader } from '@/providers/spec/graphs'
 import { getQleverEndpointOverview } from './overview'
 import { qleverSparqlTransport } from './sparql'
 import { getResourceSuggestions } from './text-search'
@@ -21,7 +21,7 @@ export const qleverRuntime: WorkbenchRuntime = {
   provider: 'qlever',
   label: 'QLever',
   sparql: withQueryMonitoring(qleverSparqlTransport, 'provider:qlever'),
-  graphs: qleverGraphReader,
+  graphs: createSpecGraphReader(qleverSparqlTransport),
   prefixes: localPrefixSource,
   savedQueries: savedQueryRepository,
   dereference: dereferenceRepository,

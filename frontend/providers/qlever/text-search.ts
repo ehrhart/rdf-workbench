@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { buildExcerpt } from '@/lib/sparql/excerpt'
+import { finalizeSuggestions } from '@/lib/sparql/suggestions'
 import type { ResourceSuggestion } from '@/types'
 import { qleverSparqlTransport } from './sparql'
 
@@ -59,25 +60,16 @@ export async function getResourceSuggestions(
   `)
   if (result.kind !== 'bindings') return searchByLabel(searchTerm)
 
-  const suggestions: ResourceSuggestion[] = []
-  const seen = new Set<string>()
-
-  for (const binding of result.bindings) {
-    const subject = binding.subject?.value ?? ''
-    if (!subject || seen.has(subject)) continue
-    seen.add(subject)
-
-    suggestions.push({
-      id: String(suggestions.length),
-      resource: subject,
+  return finalizeSuggestions(
+    result.bindings.map((binding) => ({
+      id: '',
+      resource: binding.subject?.value ?? '',
       excerpt: buildExcerpt(binding.text?.value ?? '', binding.w?.value ?? ''),
       score: parseFloat(binding.score?.value || '0'),
-      rank: suggestions.length,
+      rank: 0,
       graph: ''
-    })
-  }
-
-  return suggestions
+    }))
+  )
 }
 
 const LABEL_SCAN_POOL = 100
@@ -125,20 +117,19 @@ async function searchByLabel(
     .filter((row) => row.subject && row.quality < 3)
     .sort((a, b) => a.quality - b.quality || a.label.length - b.label.length)
 
-  const suggestions: ResourceSuggestion[] = []
-  const seen = new Set<string>()
-  for (const row of ranked) {
-    if (seen.has(row.subject)) continue
-    seen.add(row.subject)
-    suggestions.push({
-      id: String(suggestions.length),
+  return finalizeSuggestions(
+    ranked.map((row) => ({
+      id: '',
       resource: row.subject,
       excerpt: buildExcerpt(row.label, searchTerm),
-      score: ranked.length - suggestions.length,
-      rank: suggestions.length,
+      score: 0,
+      rank: 0,
       graph: ''
-    })
-    if (suggestions.length >= 8) break
-  }
-  return suggestions
+    }))
+  )
+    .slice(0, 8)
+    .map((suggestion, index) => ({
+      ...suggestion,
+      score: ranked.length - index
+    }))
 }

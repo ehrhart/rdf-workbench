@@ -8,3 +8,7 @@ export function assertSafeSparqlIri(value: string, name: string): void {
     throw new Error(`${name} contains characters not allowed in an IRI`)
   }
 }
+
+export function buildLoadQuery(url: string, graph?: string): string {
+  return graph ? `LOAD <${url}> INTO GRAPH <${graph}>` : `LOAD <${url}>`
+}

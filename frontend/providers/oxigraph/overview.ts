@@ -1,34 +1,12 @@
 import 'server-only'
 
-import type {
-  EndpointOverview,
-  GraphReader,
-  SparqlTransport
-} from '@/lib/runtime/contracts'
+import {
+  createSparqlEndpointOverview,
+  QLEVER_PARITY_TOTAL_TRIPLES_KEY
+} from '@/providers/spec/overview'
 
-export async function getOxigraphEndpointOverview(
-  graphs: GraphReader,
-  sparql: SparqlTransport
-): Promise<EndpointOverview> {
-  const [graphList, total] = await Promise.all([
-    graphs.listNamedGraphs(),
-    sparql.execute(
-      'SELECT (COUNT(*) AS ?total) WHERE { ?subject ?predicate ?object }'
-    )
-  ])
-  const totalTriples =
-    total.kind === 'bindings'
-      ? Number.parseInt(total.bindings[0]?.total?.value ?? '0', 10) || 0
-      : 0
-
-  return {
-    healthy: true,
-    name: 'Oxigraph',
-    provider: 'oxigraph',
-    totalTriples,
-    stats: {
-      'num-triples-normal': totalTriples,
-      'named-graphs': graphList.length
-    }
-  }
-}
+export const getOxigraphEndpointOverview = createSparqlEndpointOverview({
+  label: 'Oxigraph',
+  provider: 'oxigraph',
+  totalTriplesKey: QLEVER_PARITY_TOTAL_TRIPLES_KEY
+})
