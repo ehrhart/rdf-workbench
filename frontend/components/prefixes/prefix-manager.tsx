@@ -2,7 +2,6 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  type ColumnDef,
   type ColumnFiltersState,
   flexRender,
   getCoreRowModel,
@@ -14,25 +13,25 @@ import {
   type VisibilityState
 } from '@tanstack/react-table'
 import {
-  ArrowUpDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CopyIcon,
   Loader2Icon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  PlusIcon,
-  TrashIcon,
-  XIcon
+  PlusIcon
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import * as z from 'zod'
-import { CopyToClipboardButton } from '@/components/prefixes/copy-to-clipboard-button'
+import { buildPrefixColumns } from '@/components/prefixes/prefix-columns'
+import {
+  type OverwriteDialogState,
+  type PrefixConflict,
+  PrefixConflictDialog,
+  type PrefixEntry
+} from '@/components/prefixes/prefix-conflict-dialog'
+import { SelectionBar } from '@/components/prefixes/selection-bar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -41,13 +40,6 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -69,25 +61,6 @@ interface PrefixManagerProps {
   initialPrefixes: Record<string, string>
   canManage?: boolean
   scopeLabel?: string
-}
-
-interface PrefixEntry {
-  prefix: string
-  namespace: string
-}
-
-type ConflictType = 'prefix' | 'namespace'
-
-interface PrefixConflict {
-  type: ConflictType
-  existing: PrefixEntry
-}
-
-interface OverwriteDialogState {
-  mode: 'create' | 'edit'
-  newEntry: PrefixEntry
-  conflicts: PrefixConflict[]
-  originalPrefix?: string
 }
 
 const toEntry = (values: z.infer<typeof formSchema>): PrefixEntry => ({
@@ -162,47 +135,6 @@ export function PrefixManager({
     useState<OverwriteDialogState | null>(null)
   const [isOverwriteSubmitting, setIsOverwriteSubmitting] = useState(false)
 
-  const prefixConflict = overwriteState?.conflicts.find(
-    (conflict) => conflict.type === 'prefix'
-  )
-  const namespaceConflicts =
-    overwriteState?.conflicts.filter(
-      (conflict) => conflict.type === 'namespace'
-    ) ?? []
-  const hasPrefixConflict = Boolean(prefixConflict)
-  const hasNamespaceConflict = namespaceConflicts.length > 0
-  const dialogTitle = !overwriteState
-    ? 'Resolve prefix conflict'
-    : hasPrefixConflict && hasNamespaceConflict
-      ? 'Prefix and namespace already exist'
-      : hasPrefixConflict
-        ? 'Prefix already exists'
-        : 'Namespace already exists'
-  const dialogDescription = !overwriteState
-    ? ''
-    : [
-        hasPrefixConflict
-          ? `The prefix "${overwriteState.newEntry.prefix}" already exists in ${scopeLabel}.`
-          : null,
-        hasNamespaceConflict
-          ? (() => {
-              const namespaceValue = namespaceConflicts[0].existing.namespace
-              const conflictPrefixes = namespaceConflicts
-                .map((conflict) => `"${conflict.existing.prefix}"`)
-                .join(', ')
-              const prefixLabel =
-                namespaceConflicts.length === 1 ? 'prefix' : 'prefixes'
-              return `The namespace URI "${namespaceValue}" is already used by ${prefixLabel} ${conflictPrefixes}.`
-            })()
-          : null,
-        `Confirming deletes the existing ${
-          overwriteState.conflicts.length > 1 ? 'pairs' : 'pair'
-        }.`
-      ]
-        .filter(Boolean)
-        .join(' ')
-  const confirmLabel = hasPrefixConflict ? 'Overwrite' : 'Confirm changes'
-
   const reloadPrefixes = async () => {
     try {
       const latest = await getPrefixes()
@@ -211,30 +143,6 @@ export function PrefixManager({
       console.error('Failed to refresh prefixes:', error)
       toast.error("Couldn't refresh prefixes.")
     }
-  }
-
-  const highlightText = (text: string, searchTerm: string) => {
-    if (!searchTerm.trim()) return text
-
-    const regex = new RegExp(
-      `(${searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`,
-      'gi'
-    )
-    const parts = text.split(regex)
-
-    let keyCounter = 0
-    return parts.map((part) =>
-      regex.test(part) ? (
-        <mark
-          key={`highlight-${keyCounter++}`}
-          className="bg-yellow-200 dark:bg-yellow-600 px-0.5 rounded"
-        >
-          {part}
-        </mark>
-      ) : (
-        part
-      )
-    )
   }
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -497,159 +405,12 @@ export function PrefixManager({
     }
   }
 
-  const columns: ColumnDef<PrefixEntry>[] = [
-    ...(canManage
-      ? [
-          {
-            id: 'select',
-            header: ({ table }) => (
-              <Checkbox
-                checked={
-                  table.getIsAllPageRowsSelected() ||
-                  (table.getIsSomePageRowsSelected() && 'indeterminate')
-                }
-                onCheckedChange={(value) =>
-                  table.toggleAllPageRowsSelected(!!value)
-                }
-                aria-label="Select all"
-              />
-            ),
-            cell: ({ row }) => (
-              <Checkbox
-                checked={row.getIsSelected()}
-                onCheckedChange={(value) => row.toggleSelected(!!value)}
-                aria-label="Select row"
-              />
-            ),
-            enableSorting: false,
-            enableHiding: false
-          } satisfies ColumnDef<PrefixEntry>
-        ]
-      : []),
-    {
-      accessorKey: 'prefix',
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Prefix
-            <ArrowUpDownIcon className="ml-2 h-4 w-4" />
-          </Button>
-        )
-      },
-      cell: ({ row }) => {
-        const prefix = row.getValue('prefix') as string
-        return (
-          <div className="group font-mono font-semibold text-primary">
-            {highlightText(prefix, globalFilter)}:{' '}
-            <CopyToClipboardButton
-              textToCopy={`${prefix}:`}
-              tooltipText="Copy prefix"
-              successMessage="Prefix copied"
-              className="opacity-0 group-hover:opacity-100 transition-opacity"
-            />
-          </div>
-        )
-      }
-    },
-    {
-      accessorKey: 'namespace',
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === 'asc')}
-          >
-            Namespace URI
-            <ArrowUpDownIcon className="ml-2 h-4 w-4" />
-          </Button>
-        )
-      },
-      cell: ({ row }) => {
-        const namespace = row.getValue('namespace') as string
-        return (
-          <div className="group flex items-center gap-2">
-            <code className="relative rounded bg-muted px-[0.3rem] py-[0.2rem] font-mono text-sm">
-              {highlightText(namespace, globalFilter)}
-            </code>
-            <CopyToClipboardButton
-              textToCopy={namespace}
-              tooltipText="Copy URI"
-              successMessage="URI copied"
-              className="opacity-0 group-hover:opacity-100 transition-opacity"
-            />
-          </div>
-        )
-      }
-    },
-    {
-      id: 'actions',
-      enableHiding: false,
-      cell: ({ row }) => {
-        const entry = row.original
-        return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontalIcon />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  navigator.clipboard.writeText(`${entry.prefix}:`)
-                  toast.success('Prefix copied')
-                }}
-              >
-                <CopyIcon />
-                Copy prefix
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  navigator.clipboard.writeText(entry.namespace)
-                  toast.success('URI copied')
-                }}
-              >
-                <CopyIcon />
-                Copy URI
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => {
-                  navigator.clipboard.writeText(
-                    `PREFIX ${entry.prefix}: <${entry.namespace}>`
-                  )
-                  toast.success('SPARQL declaration copied')
-                }}
-              >
-                <CopyIcon />
-                Copy SPARQL declaration
-              </DropdownMenuItem>
-              {canManage && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => handleEdit(entry)}>
-                    <PencilIcon />
-                    Edit prefix
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={() => handleDelete(entry.prefix)}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <TrashIcon className="stroke-destructive" />
-                    Delete prefix
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )
-      }
-    }
-  ]
+  const columns = buildPrefixColumns({
+    canManage,
+    globalFilter,
+    handleEdit,
+    handleDelete
+  })
 
   const table = useReactTable<PrefixEntry>({
     data: prefixArray,
@@ -831,83 +592,11 @@ export function PrefixManager({
       </Card>
 
       {canManage && table.getFilteredSelectedRowModel().rows.length > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300">
-          <Card className="shadow-2xl border border-primary/20 bg-background/95">
-            <CardContent className="p-4">
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-3 pr-4 border-r">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10">
-                    <Checkbox
-                      checked={true}
-                      className="h-5 w-5"
-                      aria-label="Selected items indicator"
-                      onClick={() => {
-                        setRowSelection({})
-                      }}
-                    />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold">
-                      {table.getFilteredSelectedRowModel().rows.length}{' '}
-                      {table.getFilteredSelectedRowModel().rows.length === 1
-                        ? 'prefix'
-                        : 'prefixes'}{' '}
-                      selected
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Ready for bulk actions
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="default"
-                    onClick={() => {
-                      const selectedRows =
-                        table.getFilteredSelectedRowModel().rows
-                      const sparqlDeclarations = selectedRows
-                        .map(
-                          (row) =>
-                            `PREFIX ${row.original.prefix}: <${row.original.namespace}>`
-                        )
-                        .join('\n')
-                      navigator.clipboard.writeText(sparqlDeclarations)
-                      toast.success('SPARQL declarations copied')
-                    }}
-                    className="gap-2"
-                  >
-                    <CopyIcon />
-                    Copy SPARQL
-                  </Button>
-
-                  <Button
-                    variant="destructive"
-                    size="default"
-                    onClick={handleDeleteSelected}
-                    className="gap-2"
-                  >
-                    <TrashIcon />
-                    Delete selected
-                  </Button>
-
-                  <div className="h-8 w-px bg-border mx-1" />
-
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => setRowSelection({})}
-                    className="h-9 w-9"
-                    title="Clear selection"
-                  >
-                    <XIcon />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+        <SelectionBar
+          table={table}
+          setRowSelection={setRowSelection}
+          handleDeleteSelected={handleDeleteSelected}
+        />
       )}
 
       <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
@@ -968,85 +657,13 @@ export function PrefixManager({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(overwriteState)}
-        onOpenChange={(open) => {
-          if (!open) {
-            handleOverwriteCancel()
-          }
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{dialogTitle}</DialogTitle>
-            <DialogDescription>{dialogDescription}</DialogDescription>
-          </DialogHeader>
-          {overwriteState && (
-            <div className="space-y-4">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Existing{' '}
-                  {overwriteState.conflicts.length > 1 ? 'entries' : 'entry'}
-                </p>
-                <div className="mt-2 space-y-2">
-                  {overwriteState.conflicts.map((conflict) => (
-                    <div
-                      key={`${conflict.type}-${conflict.existing.prefix}`}
-                      className="space-y-1 rounded border border-border bg-muted/40 p-3"
-                    >
-                      <div className="text-xs font-semibold uppercase text-muted-foreground">
-                        {conflict.type === 'prefix'
-                          ? 'Prefix conflict'
-                          : 'Namespace conflict'}
-                      </div>
-                      <div className="font-mono text-sm">
-                        Prefix: {conflict.existing.prefix}
-                      </div>
-                      <div className="font-mono text-sm">
-                        Namespace: {conflict.existing.namespace}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  New entry
-                </p>
-                <div className="mt-2 space-y-1 rounded border border-border p-3">
-                  <div className="font-mono text-sm">
-                    Prefix: {overwriteState.newEntry.prefix}
-                  </div>
-                  <div className="font-mono text-sm">
-                    Namespace: {overwriteState.newEntry.namespace}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleOverwriteCancel}
-              disabled={isOverwriteSubmitting}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={handleOverwriteConfirm}
-              className="bg-orange-600 hover:bg-orange-700"
-              disabled={isOverwriteSubmitting}
-            >
-              {isOverwriteSubmitting ? (
-                <Loader2Icon className="animate-spin" />
-              ) : null}
-              {confirmLabel}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PrefixConflictDialog
+        overwriteState={overwriteState}
+        scopeLabel={scopeLabel}
+        isOverwriteSubmitting={isOverwriteSubmitting}
+        handleOverwriteCancel={handleOverwriteCancel}
+        handleOverwriteConfirm={handleOverwriteConfirm}
+      />
     </div>
   )
 }
