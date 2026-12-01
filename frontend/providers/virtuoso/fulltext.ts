@@ -1,6 +1,7 @@
 'use server'
 
 import { tryCatch } from '@/lib/result'
+import { requireAdminPrincipal } from '@/lib/runtime'
 import type { FTIndexStatus, FTRule } from '@/types'
 import { executeIsqlCommand } from './odbc-connection'
 
@@ -32,6 +33,7 @@ export async function addFTRule(
   predicate: string | null,
   reason: string
 ): Promise<{ success: boolean; added: boolean }> {
+  await requireAdminPrincipal()
   const graphValue = graph ? `'${escapeSqlLiteral(graph)}'` : 'NULL'
   const predicateValue = predicate ? `'${escapeSqlLiteral(predicate)}'` : 'NULL'
 
@@ -63,6 +65,7 @@ export async function deleteFTRule(
   predicate: string | null,
   reason: string
 ): Promise<{ success: boolean; deleted: boolean }> {
+  await requireAdminPrincipal()
   const graphValue = graph ? `'${escapeSqlLiteral(graph)}'` : 'NULL'
   const predicateValue = predicate ? `'${escapeSqlLiteral(predicate)}'` : 'NULL'
 
@@ -84,6 +87,7 @@ export async function deleteFTRule(
 }
 
 export async function rebuildFTIndex(): Promise<{ success: boolean }> {
+  await requireAdminPrincipal()
   const result = await tryCatch(async () =>
     executeIsqlCommand('DB.DBA.VT_INC_INDEX_DB_DBA_RDF_OBJ()')
   )
@@ -105,6 +109,7 @@ export async function setFTBatchMode(
   mode: 'manual' | 'auto' | 'off',
   interval?: number
 ): Promise<{ success: boolean }> {
+  await requireAdminPrincipal()
   try {
     if (mode === 'auto') {
       const intervalValue =
