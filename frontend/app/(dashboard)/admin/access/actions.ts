@@ -1,14 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { getSettingEntries } from '@/lib/settings/registry'
 import { resetSettingValue, saveSettingValues } from '@/lib/settings/store'
-
-export interface AccessFlagActionResult {
-  ok: boolean
-  message: string
-}
 
 function isAccessSettingKey(key: string): boolean {
   return getSettingEntries('access').some((entry) => entry.key === key)
@@ -17,7 +13,7 @@ function isAccessSettingKey(key: string): boolean {
 export async function saveAccessFlag(
   key: string,
   value: boolean
-): Promise<AccessFlagActionResult> {
+): Promise<ActionResult> {
   try {
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
     if (principal?.role !== 'admin' || principal.mustChangePassword) {
@@ -33,15 +29,12 @@ export async function saveAccessFlag(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "Couldn't update access."
+      message: toMessage(error, "Couldn't update access.")
     }
   }
 }
 
-export async function resetAccessFlag(
-  key: string
-): Promise<AccessFlagActionResult> {
+export async function resetAccessFlag(key: string): Promise<ActionResult> {
   try {
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
     if (principal?.role !== 'admin' || principal.mustChangePassword) {
@@ -57,7 +50,7 @@ export async function resetAccessFlag(
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : "Couldn't reset access."
+      message: toMessage(error, "Couldn't reset access.")
     }
   }
 }

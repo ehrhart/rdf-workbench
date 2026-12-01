@@ -1,15 +1,11 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import { type AiSettings, saveAiSettings } from '@/lib/ai/ai-settings'
 import { getWorkbenchRuntime, requireAnyFeature } from '@/lib/runtime'
 import { getSettingEntries } from '@/lib/settings/registry'
 import { resetSettingValue, saveSettingValues } from '@/lib/settings/store'
-
-export interface AiSettingsActionResult {
-  ok: boolean
-  message: string
-}
 
 function isAiTuningKey(key: string): boolean {
   return getSettingEntries('ai').some((entry) => entry.key === key)
@@ -18,7 +14,7 @@ function isAiTuningKey(key: string): boolean {
 export async function saveAiTuning(
   key: string,
   value: number
-): Promise<AiSettingsActionResult> {
+): Promise<ActionResult> {
   try {
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
     if (principal?.role !== 'admin' || principal.mustChangePassword) {
@@ -33,15 +29,12 @@ export async function saveAiTuning(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "Couldn't update the setting."
+      message: toMessage(error, "Couldn't update the setting.")
     }
   }
 }
 
-export async function resetAiTuning(
-  key: string
-): Promise<AiSettingsActionResult> {
+export async function resetAiTuning(key: string): Promise<ActionResult> {
   try {
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
     if (principal?.role !== 'admin' || principal.mustChangePassword) {
@@ -56,15 +49,14 @@ export async function resetAiTuning(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "Couldn't reset the setting."
+      message: toMessage(error, "Couldn't reset the setting.")
     }
   }
 }
 
 export async function saveAiSettingsAction(
   input: AiSettings
-): Promise<AiSettingsActionResult> {
+): Promise<ActionResult> {
   try {
     await requireAnyFeature(['ai-ask'])
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
@@ -77,10 +69,7 @@ export async function saveAiSettingsAction(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error
-          ? error.message
-          : "Couldn't save the AI settings."
+      message: toMessage(error, "Couldn't save the AI settings.")
     }
   }
 }

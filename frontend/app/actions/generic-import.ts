@@ -1,13 +1,9 @@
 'use server'
 
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import { AuthError } from '@/lib/errors'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { importUrl } from '@/providers/generic/import'
-
-export interface GenericImportResult {
-  ok: boolean
-  message: string
-}
 
 async function requireGenericAccess(): Promise<void> {
   const runtime = await getWorkbenchRuntime()
@@ -18,19 +14,15 @@ async function requireGenericAccess(): Promise<void> {
   }
 }
 
-function messageFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Couldn't import the data"
-}
-
 export async function importUrlAction(
   url: string,
   graph?: string
-): Promise<GenericImportResult> {
+): Promise<ActionResult> {
   try {
     await requireGenericAccess()
     await importUrl(url, graph)
     return { ok: true, message: `Loaded ${url}` }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return { ok: false, message: toMessage(error, "Couldn't import the data") }
   }
 }

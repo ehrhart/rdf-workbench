@@ -1,5 +1,5 @@
 import type { NextRequest } from 'next/server'
-import { NextResponse } from 'next/server'
+import { jsonError } from '@/lib/action-result'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { getRuntimeConfig } from '@/lib/runtime/config'
 import { getRequestedFormat } from '@/lib/sparql/negotiation'
@@ -53,8 +53,4 @@ export async function GET(
     console.error('Error describing resource:', error)
     return jsonError("Couldn't describe the resource.", 502)
   }
-}
-
-function jsonError(message: string, status: number) {
-  return NextResponse.json({ error: message }, { status })
 }

@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import {
   type AppearanceSettings,
   removeAppearanceAsset,
@@ -8,11 +9,6 @@ import {
   saveAppearanceSettings
 } from '@/lib/appearance/appearance-settings'
 import { getWorkbenchRuntime } from '@/lib/runtime'
-
-export interface AppearanceSettingsActionResult {
-  ok: boolean
-  message: string
-}
 
 export interface LogoActionResult {
   ok: boolean
@@ -22,7 +18,7 @@ export interface LogoActionResult {
 
 export async function saveAppearanceSettingsAction(
   input: AppearanceSettings
-): Promise<AppearanceSettingsActionResult> {
+): Promise<ActionResult> {
   try {
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
     if (principal?.role !== 'admin') {
@@ -35,8 +31,7 @@ export async function saveAppearanceSettingsAction(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "Couldn't save the appearance."
+      message: toMessage(error, "Couldn't save the appearance.")
     }
   }
 }
@@ -56,8 +51,7 @@ export async function uploadLogoAction(
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "Couldn't upload the logo."
+      message: toMessage(error, "Couldn't upload the logo.")
     }
   }
 }
@@ -75,8 +69,7 @@ export async function removeLogoAction(): Promise<LogoActionResult> {
   } catch (error) {
     return {
       ok: false,
-      message:
-        error instanceof Error ? error.message : "Couldn't remove the logo."
+      message: toMessage(error, "Couldn't remove the logo.")
     }
   }
 }

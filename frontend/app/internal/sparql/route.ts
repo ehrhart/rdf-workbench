@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from 'next/server'
+import { jsonError } from '@/lib/action-result'
 import { unauthenticatedResponse } from '@/lib/api-auth'
 import { PUBLIC_QUERY_OWNER } from '@/lib/query-registry'
 import { getWorkbenchRuntime } from '@/lib/runtime'
@@ -178,11 +179,4 @@ async function readQueryBody(request: NextRequest): Promise<string | null> {
     return typeof payload?.query === 'string' ? payload.query : null
   }
   return (await request.text()) || null
-}
-
-function jsonError(message: string, status: number, code?: string) {
-  return NextResponse.json(
-    code ? { error: message, code } : { error: message },
-    { status }
-  )
 }

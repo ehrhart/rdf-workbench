@@ -1,5 +1,6 @@
 'use server'
 
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import { AuthError } from '@/lib/errors'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import {
@@ -7,11 +8,6 @@ import {
   importSnippet,
   importUrl
 } from '@/providers/oxigraph/store'
-
-export interface OxigraphImportResult {
-  ok: boolean
-  message: string
-}
 
 async function requireOxigraphAccess(): Promise<void> {
   const runtime = await getWorkbenchRuntime()
@@ -22,47 +18,43 @@ async function requireOxigraphAccess(): Promise<void> {
   }
 }
 
-function messageFrom(error: unknown): string {
-  return error instanceof Error ? error.message : "Couldn't import the data"
-}
-
 export async function importFileAction(
   file: File,
   format: string,
   graph?: string
-): Promise<OxigraphImportResult> {
+): Promise<ActionResult> {
   try {
     await requireOxigraphAccess()
     const content = await file.arrayBuffer()
     await importFile(content, format, graph)
     return { ok: true, message: `Imported ${file.name}` }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return { ok: false, message: toMessage(error, "Couldn't import the data") }
   }
 }
 
 export async function importUrlAction(
   url: string,
   graph?: string
-): Promise<OxigraphImportResult> {
+): Promise<ActionResult> {
   try {
     await requireOxigraphAccess()
     await importUrl(url, graph)
     return { ok: true, message: `Loaded ${url}` }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return { ok: false, message: toMessage(error, "Couldn't import the data") }
   }
 }
 
 export async function importSnippetAction(
   turtle: string,
   graph?: string
-): Promise<OxigraphImportResult> {
+): Promise<ActionResult> {
   try {
     await requireOxigraphAccess()
     await importSnippet(turtle, graph)
     return { ok: true, message: 'Snippet imported' }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return { ok: false, message: toMessage(error, "Couldn't import the data") }
   }
 }

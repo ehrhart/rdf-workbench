@@ -1,19 +1,9 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import { validateDereferencePath } from '@/lib/dereference/rules'
 import { getWorkbenchRuntime, requireFeature } from '@/lib/runtime'
-
-export interface DereferenceActionResult {
-  ok: boolean
-  message: string
-}
-
-function messageFrom(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Couldn't complete the action."
-}
 
 async function requireDereferenceAdmin(): Promise<void> {
   await requireFeature('dereference')
@@ -22,7 +12,7 @@ async function requireDereferenceAdmin(): Promise<void> {
 
 export async function createDereferencePathAction(
   path: string
-): Promise<DereferenceActionResult> {
+): Promise<ActionResult> {
   try {
     const runtime = await getWorkbenchRuntime()
     await requireDereferenceAdmin()
@@ -31,14 +21,17 @@ export async function createDereferencePathAction(
     revalidatePath('/admin/dereference')
     return { ok: true, message: `Path "/${validated}" added` }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }
 
 export async function renameDereferencePathAction(
   oldPath: string,
   newPath: string
-): Promise<DereferenceActionResult> {
+): Promise<ActionResult> {
   try {
     const runtime = await getWorkbenchRuntime()
     await requireDereferenceAdmin()
@@ -50,13 +43,16 @@ export async function renameDereferencePathAction(
       message: `Path "/${oldPath.trim()}" renamed to "/${validated}"`
     }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }
 
 export async function removeDereferencePathAction(
   path: string
-): Promise<DereferenceActionResult> {
+): Promise<ActionResult> {
   try {
     const runtime = await getWorkbenchRuntime()
     await requireDereferenceAdmin()
@@ -64,6 +60,9 @@ export async function removeDereferencePathAction(
     revalidatePath('/admin/dereference')
     return { ok: true, message: `Path "/${path.trim()}" removed` }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }

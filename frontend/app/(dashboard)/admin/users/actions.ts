@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { type ActionResult, toMessage } from '@/lib/action-result'
 import {
   type CreateUserInput,
   type CreateUserReceipt,
@@ -11,21 +12,10 @@ import {
 } from '@/lib/local-auth'
 import { requireAnyFeature } from '@/lib/runtime'
 
-export interface UserActionResult {
-  ok: boolean
-  message: string
-}
-
 export type CreateUserActionResult =
   | { ok: true; mode: 'manual'; message: string }
   | { ok: true; mode: 'temporary'; message: string; oneTimePassword: string }
   | { ok: false; message: string }
-
-function messageFrom(error: unknown): string {
-  return error instanceof Error
-    ? error.message
-    : "Couldn't complete the action."
-}
 
 export async function createUserAction(
   input: CreateUserInput
@@ -47,28 +37,34 @@ export async function createUserAction(
           message: `User ${input.username} created`
         }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }
 
 export async function setUserDisabledAction(
   userId: string,
   disabled: boolean
-): Promise<UserActionResult> {
+): Promise<ActionResult> {
   try {
     await requireAnyFeature(['user-admin'])
     await setLocalUserDisabled(userId, disabled)
     revalidatePath('/admin/users')
     return { ok: true, message: disabled ? 'User disabled' : 'User enabled' }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }
 
 export async function setUserRoleAction(
   userId: string,
   role: 'admin' | 'user'
-): Promise<UserActionResult> {
+): Promise<ActionResult> {
   try {
     await requireAnyFeature(['user-admin'])
     await setLocalUserRole(userId, role)
@@ -81,7 +77,10 @@ export async function setUserRoleAction(
           : 'Role changed to user'
     }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }
 
@@ -102,6 +101,9 @@ export async function resetUserPasswordAction(
       oneTimePassword
     }
   } catch (error) {
-    return { ok: false, message: messageFrom(error) }
+    return {
+      ok: false,
+      message: toMessage(error, "Couldn't complete the action.")
+    }
   }
 }

@@ -1,34 +1,15 @@
 import { NextResponse } from 'next/server'
-import { AuthError, ConnectionError, QueryError } from '@/lib/errors'
+import { savedQueriesErrorResponse } from '@/lib/action-result'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
 
-const errorResponse = (error: unknown, hasSession: boolean) => {
-  if (error instanceof ConnectionError) {
-    return NextResponse.json(
-      { error: 'Saved queries are unavailable right now' },
-      { status: 503 }
-    )
-  }
-
-  if (error instanceof AuthError) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: hasSession ? 403 : 401 }
-    )
-  }
-
-  if (error instanceof QueryError) {
-    const status = /not found/i.test(error.message) ? 404 : 400
-    return NextResponse.json({ error: error.message }, { status })
-  }
-
-  console.error('Unexpected saved query reorder API error:', error)
-  return NextResponse.json(
-    { error: "Couldn't save the new order" },
-    { status: 500 }
+const errorResponse = (error: unknown, hasSession: boolean) =>
+  savedQueriesErrorResponse(
+    error,
+    hasSession,
+    'saved query reorder API error',
+    "Couldn't save the new order"
   )
-}
 
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return sameOriginError()
