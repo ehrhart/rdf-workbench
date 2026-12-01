@@ -34,6 +34,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { usePoll } from '@/hooks/use-poll'
 import { downloadBlob } from '@/lib/client/http'
 import { formatDuration } from '@/lib/utils'
 import { abortQuery, getMonitoredQueries, type MonitoredQuery } from './actions'
@@ -244,15 +245,12 @@ export default function QueriesMonitorPage(): React.ReactElement {
 
   useEffect(() => {
     if (!paused) {
-      fetchQueries(true)
-    }
-
-    const intervalId = !paused ? setInterval(fetchQueries, 5000) : undefined
-
-    return () => {
-      if (intervalId) clearInterval(intervalId)
+      void fetchQueries(true)
     }
   }, [paused, fetchQueries])
+
+  const pollQueries = useCallback(() => fetchQueries(false), [fetchQueries])
+  usePoll(pollQueries, 5000, { enabled: !paused, immediate: false })
 
   useEffect(() => {
     queryClock.setEnabled(!paused)

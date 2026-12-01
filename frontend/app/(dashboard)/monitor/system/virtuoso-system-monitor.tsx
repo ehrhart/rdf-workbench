@@ -1,7 +1,7 @@
 'use client'
 
 import { AlertCircle } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import {
   Bar,
   BarChart,
@@ -33,6 +33,7 @@ import {
   TableRow
 } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { usePoll } from '@/hooks/use-poll'
 import { formatBytes } from '@/lib/utils'
 import { sysStat } from './actions'
 import { allSystemVariables, systemVariables } from './variables'
@@ -46,26 +47,20 @@ export default function SystemPage() {
   const [loading, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    const fetchSystemStats = async (): Promise<void> => {
-      try {
-        setLoading(true)
-        const result = await sysStat(allSystemVariables)
-        setStats(result)
-      } catch (err) {
-        console.error('Error fetching system stats:', err)
-        setError('Refresh the page to try again.')
-      } finally {
-        setLoading(false)
-      }
+  const fetchSystemStats = useCallback(async (): Promise<void> => {
+    try {
+      setLoading(true)
+      const result = await sysStat(allSystemVariables)
+      setStats(result)
+    } catch (err) {
+      console.error('Error fetching system stats:', err)
+      setError('Refresh the page to try again.')
+    } finally {
+      setLoading(false)
     }
-
-    fetchSystemStats()
-
-    const intervalId = setInterval(fetchSystemStats, 30000)
-
-    return () => clearInterval(intervalId)
   }, [])
+
+  usePoll(fetchSystemStats, 30000)
 
   const formatValue = (
     key: string,

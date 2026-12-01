@@ -1,6 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useElapsedSeconds } from '@/hooks/use-elapsed-seconds'
+import { usePoll } from '@/hooks/use-poll'
 import type { AiJobDto, AiJobKind } from '@/lib/ai/ask-contract'
 
 const START_URLS: Record<AiJobKind, string> = {
@@ -30,21 +32,7 @@ export function useAiJobs(
   const [job, setJob] = useState<AiJobDto | null>(initialJob)
   const running = job?.status === 'running'
   const startedAt = running ? (job?.startedAt ?? null) : null
-  const [elapsedSeconds, setElapsedSeconds] = useState(0)
-
-  useEffect(() => {
-    if (!startedAt) {
-      setElapsedSeconds(0)
-      return
-    }
-    const tick = () =>
-      setElapsedSeconds(
-        Math.max(0, Math.round((Date.now() - Date.parse(startedAt)) / 1000))
-      )
-    tick()
-    const id = setInterval(tick, 1000)
-    return () => clearInterval(id)
-  }, [startedAt])
+  const elapsedSeconds = useElapsedSeconds(startedAt)
 
   const refresh = useCallback(async () => {
     try {
@@ -61,11 +49,7 @@ export function useAiJobs(
     }
   }, [kind])
 
-  useEffect(() => {
-    if (!running) return
-    const id = setInterval(refresh, POLL_INTERVAL_MS)
-    return () => clearInterval(id)
-  }, [running, refresh])
+  usePoll(refresh, POLL_INTERVAL_MS, { enabled: running, immediate: false })
 
   const start = useCallback(async () => {
     try {

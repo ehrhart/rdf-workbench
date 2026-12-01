@@ -18,7 +18,6 @@ import {
   type ChangeEvent,
   type DragEvent,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState
@@ -59,6 +58,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { usePoll } from '@/hooks/use-poll'
 import { readJsonOrThrow } from '@/lib/client/http'
 import { tryCatch } from '@/lib/result'
 import type {
@@ -260,14 +260,7 @@ export default function VirtuosoImportManager() {
     setJobs(rawJobs.map((job) => normalizeJob(job)))
   }, [])
 
-  useEffect(() => {
-    void fetchJobs()
-    const interval = window.setInterval(() => {
-      void fetchJobs()
-    }, 5000)
-
-    return () => window.clearInterval(interval)
-  }, [fetchJobs])
+  usePoll(fetchJobs, 5000)
 
   const sortedJobs = useMemo(
     () =>

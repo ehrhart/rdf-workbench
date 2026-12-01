@@ -2,46 +2,28 @@
 
 import { Loader2 } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
 import { getMonitoredQueries } from '@/app/(dashboard)/monitor/queries/actions'
 import { Badge } from '@/components/ui/badge'
+import { usePoll } from '@/hooks/use-poll'
 
 export function QueryActivity() {
   const [count, setCount] = useState<number>(0)
-  const [, setLoading] = useState<boolean>(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
-      if (cancelled) return
-      setLoading(true)
-      try {
-        const data = await getMonitoredQueries()
-        if (cancelled) return
-        setCount(data.filter((query) => query.state === 'RUNNING').length)
-        setError(null)
-      } catch (err) {
-        if (cancelled) return
-        setError(
-          err instanceof Error ? err.message : "Couldn't load running queries."
-        )
-      } finally {
-        if (!cancelled) {
-          setLoading(false)
-        }
-      }
-    }
-
-    load()
-    const intervalId = setInterval(load, 1000)
-
-    return () => {
-      cancelled = true
-      clearInterval(intervalId)
+  const load = useCallback(async () => {
+    try {
+      const data = await getMonitoredQueries()
+      setCount(data.filter((query) => query.state === 'RUNNING').length)
+      setError(null)
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Couldn't load running queries."
+      )
     }
   }, [])
+
+  usePoll(load, 1000)
 
   if (error || count === 0) return null
 
