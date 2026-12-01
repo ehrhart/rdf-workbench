@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { abortQuery as abortRunningQuery } from '@/app/(dashboard)/monitor/queries/actions'
 import type { DownloadRequest } from '@/components/query/query-workbench'
+import { downloadBlob, normalizeError } from '@/lib/client/http'
 
 export type SqlQueryRow = Record<string, unknown>
 
@@ -81,8 +82,7 @@ export function useIsqlQuery() {
         return { data: null, error: abortedError }
       }
 
-      const normalizedError =
-        err instanceof Error ? err : new Error(String(err))
+      const normalizedError = normalizeError(err)
       setError(normalizedError)
       return { data: null, error: normalizedError }
     } finally {
@@ -97,8 +97,7 @@ export function useIsqlQuery() {
     try {
       await abortRunningQuery()
     } catch (err) {
-      const normalizedError =
-        err instanceof Error ? err : new Error(String(err))
+      const normalizedError = normalizeError(err)
       setError(normalizedError)
     } finally {
       setIsLoading(false)
@@ -111,18 +110,10 @@ export function useIsqlQuery() {
     if (!payload || payload.length === 0) return
 
     const jsonString = JSON.stringify(payload, null, 2)
-    const blob = new Blob([jsonString], {
-      type: request.format ?? 'application/json'
-    })
-    const url = URL.createObjectURL(blob)
-
-    const link = document.createElement('a')
-    link.href = url
-    link.download = request.filename || 'isql-results.json'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    downloadBlob(
+      new Blob([jsonString], { type: request.format ?? 'application/json' }),
+      request.filename || 'isql-results.json'
+    )
   }
 
   return {

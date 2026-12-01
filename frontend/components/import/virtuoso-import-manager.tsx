@@ -59,6 +59,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { readJsonOrThrow } from '@/lib/client/http'
 import { tryCatch } from '@/lib/result'
 import type {
   BulkLoadJob,
@@ -111,41 +112,6 @@ const resolveExtensionForFormat = (
   }
 
   return RDF_FORMATS.find((format) => format.id === formatId)?.extension
-}
-
-const extractMessage = (payload: unknown, fallback: string): string => {
-  if (payload && typeof payload === 'object') {
-    const maybeRecord = payload as Record<string, unknown>
-
-    if (typeof maybeRecord.error === 'string' && maybeRecord.error.length > 0) {
-      return maybeRecord.error
-    }
-
-    if (
-      typeof maybeRecord.message === 'string' &&
-      maybeRecord.message.length > 0
-    ) {
-      return maybeRecord.message
-    }
-  }
-
-  return fallback
-}
-
-function readJsonOrThrow<T>(
-  response: Response,
-  fallbackMessage: string
-): Promise<T> {
-  return response.json().then((data) => {
-    if (!response.ok) {
-      const errorMessage = extractMessage(
-        data,
-        `${fallbackMessage} The server responded with status ${response.status}.`
-      )
-      throw new Error(errorMessage)
-    }
-    return data as T
-  })
 }
 
 const deriveStatus = (job: BulkLoadJobApiPayload): ImportStatus => {

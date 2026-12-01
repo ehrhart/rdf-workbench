@@ -1,28 +1,11 @@
 'use client'
 
+import { handleResponse, parseError } from '@/lib/client/http'
 import type { SavedQuery } from '@/types'
 
 interface SavePayload {
   name: string
   query: string
-}
-
-const parseError = async (response: Response): Promise<string> => {
-  try {
-    const data = (await response.json()) as { error?: string }
-    if (data?.error) return data.error
-  } catch (error) {
-    console.warn('Failed to parse saved query error payload', error)
-  }
-
-  return response.statusText || 'Unexpected error'
-}
-
-const handleResponse = async <T>(response: Response): Promise<T> => {
-  if (!response.ok) {
-    throw new Error(await parseError(response))
-  }
-  return (await response.json()) as T
 }
 
 export async function fetchSavedQueries(): Promise<SavedQuery[]> {

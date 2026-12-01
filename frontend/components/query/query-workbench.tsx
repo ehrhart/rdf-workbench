@@ -37,6 +37,7 @@ import {
   type CopyRequestDescriptor,
   type CopySnippetAction
 } from '@/lib/client/copy-snippets'
+import { downloadBlob, normalizeError } from '@/lib/client/http'
 import type { QueryHistoryService } from '@/lib/client/query-history'
 import { fetchSavedQuery } from '@/lib/client/saved-queries'
 import type { SavedQuery } from '@/types'
@@ -429,8 +430,7 @@ export function QueryWorkbench<TResults>({
         [activeTabId]: new Error('Query aborted')
       }))
     } catch (error) {
-      const normalizedError =
-        error instanceof Error ? error : new Error(String(error))
+      const normalizedError = normalizeError(error)
       setTabErrors((prev) => ({ ...prev, [activeTabId]: normalizedError }))
     } finally {
       setQueryStartTimes((prev) => {
@@ -479,15 +479,7 @@ export function QueryWorkbench<TResults>({
       const filename = `${exportFilenameBase}.${format.extension}`
 
       if (format.type === 'query') {
-        const blob = new Blob([queryToUse], { type: format.mime })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = filename
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        URL.revokeObjectURL(url)
+        downloadBlob(new Blob([queryToUse], { type: format.mime }), filename)
         return
       }
 
@@ -500,8 +492,7 @@ export function QueryWorkbench<TResults>({
           results: currentResults ?? null
         })
       } catch (error) {
-        const normalizedError =
-          error instanceof Error ? error : new Error(String(error))
+        const normalizedError = normalizeError(error)
         setTabErrors((prev) => ({ ...prev, [activeTab.id]: normalizedError }))
       } finally {
         setIsExporting(false)

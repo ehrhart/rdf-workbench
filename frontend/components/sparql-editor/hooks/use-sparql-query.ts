@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { abortQuery as abortRunningQuery } from '@/app/(dashboard)/monitor/queries/actions'
+import { downloadBlob, normalizeError } from '@/lib/client/http'
 import { detectQueryKind } from '@/lib/sparql/kind'
 import { normalizeSparqlJsonResult } from '@/lib/sparql/results'
 import type { SparqlQueryResult } from '@/types'
@@ -85,8 +86,7 @@ export function useSparqlQuery(endpoint: string) {
         return { data: null, error: abortedError }
       }
 
-      const normalizedError =
-        err instanceof Error ? err : new Error(String(err))
+      const normalizedError = normalizeError(err)
       setError(normalizedError)
       return { data: null, error: normalizedError }
     } finally {
@@ -101,8 +101,7 @@ export function useSparqlQuery(endpoint: string) {
     try {
       await abortRunningQuery()
     } catch (err) {
-      const normalizedError =
-        err instanceof Error ? err : new Error(String(err))
+      const normalizedError = normalizeError(err)
       setError(normalizedError)
     } finally {
       setIsLoading(false)
@@ -135,15 +134,7 @@ export function useSparqlQuery(endpoint: string) {
     }
 
     const blob = await response.blob()
-    const url = URL.createObjectURL(blob)
-
-    const a = document.createElement('a')
-    a.href = url
-    a.download = filename
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, filename)
   }
 
   return {

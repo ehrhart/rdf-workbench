@@ -34,6 +34,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { downloadBlob } from '@/lib/client/http'
 import { formatDuration } from '@/lib/utils'
 import { abortQuery, getMonitoredQueries, type MonitoredQuery } from './actions'
 
@@ -282,14 +283,7 @@ export default function QueriesMonitorPage(): React.ReactElement {
     const blob = new Blob([query.query], {
       type: isUpdate ? 'application/sparql-update' : 'application/sparql-query'
     })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `query_${query.id}.${isUpdate ? 'ru' : 'rq'}`
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    downloadBlob(blob, `query_${query.id}.${isUpdate ? 'ru' : 'rq'}`)
   }
 
   const handleReuseQuery = (query: MonitoredQuery): void => {
