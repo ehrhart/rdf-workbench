@@ -5,8 +5,7 @@ import {
   upsertShare
 } from '@/lib/ai/conversation-share-store'
 import { MAX_CONVERSATION_MESSAGES } from '@/lib/ai/conversation-store'
-import { requirePrincipal } from '@/lib/api-auth'
-import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
+import { defineRoute } from '@/lib/route'
 import { errorResponse, notFound } from '../../shared'
 
 function sharePayload(share: {
@@ -25,77 +24,63 @@ function sharePayload(share: {
   }
 }
 
-export async function GET(
-  _request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  const auth = await requirePrincipal()
-  if (auth.response) return auth.response
-  const principal = auth.principal
-
-  try {
-    const { id } = await params
-    const share = await getShareForConversation(id, principal.id)
-    if (!share) return notFound()
-    return NextResponse.json(sharePayload(share))
-  } catch (error) {
-    return errorResponse('conversation share', error)
-  }
-}
-
-export async function PUT(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  if (!isSameOriginMutation(request)) return sameOriginError()
-  const auth = await requirePrincipal()
-  if (auth.response) return auth.response
-  const principal = auth.principal
-
-  try {
-    const payload = (await request.json().catch(() => null)) as {
-      messages?: unknown
-    } | null
-    const { messages } = payload ?? {}
-    if (!Array.isArray(messages)) {
-      return NextResponse.json(
-        { error: 'messages must be an array' },
-        { status: 400 }
-      )
+export const GET = defineRoute<'principal', { id: string }>(
+  { access: 'principal' },
+  async ({ params, principal }) => {
+    try {
+      const { id } = await params
+      const share = await getShareForConversation(id, principal.id)
+      if (!share) return notFound()
+      return NextResponse.json(sharePayload(share))
+    } catch (error) {
+      return errorResponse('conversation share', error)
     }
-    if (messages.length > MAX_CONVERSATION_MESSAGES) {
-      return NextResponse.json(
-        {
-          error: `messages must contain at most ${MAX_CONVERSATION_MESSAGES} items`
-        },
-        { status: 400 }
-      )
+  }
+)
+
+export const PUT = defineRoute<'principal', { id: string }>(
+  { mutation: true, access: 'principal' },
+  async ({ request, params, principal }) => {
+    try {
+      const payload = (await request.json().catch(() => null)) as {
+        messages?: unknown
+      } | null
+      const { messages } = payload ?? {}
+      if (!Array.isArray(messages)) {
+        return NextResponse.json(
+          { error: 'messages must be an array' },
+          { status: 400 }
+        )
+      }
+      if (messages.length > MAX_CONVERSATION_MESSAGES) {
+        return NextResponse.json(
+          {
+            error: `messages must contain at most ${MAX_CONVERSATION_MESSAGES} items`
+          },
+          { status: 400 }
+        )
+      }
+
+      const { id } = await params
+      const share = await upsertShare(id, principal.id, messages)
+      if (!share) return notFound()
+      return NextResponse.json(sharePayload(share))
+    } catch (error) {
+      return errorResponse('conversation share', error)
     }
-
-    const { id } = await params
-    const share = await upsertShare(id, principal.id, messages)
-    if (!share) return notFound()
-    return NextResponse.json(sharePayload(share))
-  } catch (error) {
-    return errorResponse('conversation share', error)
   }
-}
+)
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  if (!isSameOriginMutation(request)) return sameOriginError()
-  const auth = await requirePrincipal()
-  if (auth.response) return auth.response
-  const principal = auth.principal
-
-  try {
-    const { id } = await params
-    const deleted = await deleteShare(id, principal.id)
-    if (!deleted) return notFound()
-    return NextResponse.json({ ok: true })
-  } catch (error) {
-    return errorResponse('conversation share', error)
+export const DELETE = defineRoute<'principal', { id: string }>(
+  { mutation: true, access: 'principal' },
+  async ({ params, principal }) => {
+    try {
+      const { id } = await params
+      const deleted = await deleteShare(id, principal.id)
+      if (!deleted) return notFound()
+      return NextResponse.json({ ok: true })
+    } catch (error) {
+      return errorResponse('conversation share', error)
+    }
   }
-}
+)

@@ -1,15 +1,8 @@
 import { NextResponse } from 'next/server'
-import { getAccessFlags } from '@/lib/access/access-flags'
-import { requirePrincipal } from '@/lib/api-auth'
+import { defineRoute } from '@/lib/route'
 import { getClasses } from '@/lib/triplestore'
 
-export async function GET() {
-  const { allowAnonymousRead } = await getAccessFlags()
-  if (!allowAnonymousRead) {
-    const auth = await requirePrincipal()
-    if (auth.response) return auth.response
-  }
-
+export const GET = defineRoute({ access: 'anonymousRead' }, async () => {
   try {
     const classes = await getClasses()
     return NextResponse.json(classes)
@@ -20,4 +13,4 @@ export async function GET() {
       { status: 500 }
     )
   }
-}
+})

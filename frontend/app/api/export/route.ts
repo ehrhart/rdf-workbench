@@ -2,9 +2,7 @@ import crypto from 'node:crypto'
 import { PassThrough, Readable } from 'node:stream'
 import type { ReadableStream as ReadableStreamWeb } from 'node:stream/web'
 import { type Archiver, ZipArchive } from 'archiver'
-import type { NextRequest } from 'next/server'
-import { requirePrincipal } from '@/lib/api-auth'
-import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
+import { defineRoute } from '@/lib/route'
 import { getVirtuosoConfig } from '@/providers/virtuoso/config'
 
 const EXPORTS_SUBDIRECTORY = 'exports'
@@ -323,129 +321,129 @@ function createZipStream(
   return stream
 }
 
-export async function POST(request: NextRequest) {
-  if (!isSameOriginMutation(request)) return sameOriginError()
+export const POST = defineRoute(
+  { mutation: true, access: 'principal' },
+  async ({ request }) => {
+    const defaultFileLengthLimit =
+      getVirtuosoConfig().GRAPH_EXPORT_FILE_LIMIT ?? 50_000_000_000
 
-  const auth = await requirePrincipal()
-  if (auth.response) return auth.response
+    try {
+      const searchParams = new URL(request.url).searchParams
+      const format = searchParams.get('format')
+      const graphParams = searchParams.getAll('graph')
+      const filename = searchParams.get('filename')
+      const limitParam = searchParams.get('fileLengthLimit')
 
-  const defaultFileLengthLimit =
-    getVirtuosoConfig().GRAPH_EXPORT_FILE_LIMIT ?? 50_000_000_000
-
-  try {
-    const searchParams = request.nextUrl.searchParams
-    const format = searchParams.get('format')
-    const graphParams = searchParams.getAll('graph')
-    const filename = searchParams.get('filename')
-    const limitParam = searchParams.get('fileLengthLimit')
-
-    const graphs = Array.from(
-      new Set(
-        graphParams
-          .flatMap((param) => param.split(','))
-          .map((value) => value.trim())
-          .filter(Boolean)
+      const graphs = Array.from(
+        new Set(
+          graphParams
+            .flatMap((param) => param.split(','))
+            .map((value) => value.trim())
+            .filter(Boolean)
+        )
       )
-    )
 
-    if (graphs.length === 0) {
-      return new Response(JSON.stringify({ error: 'No graphs to export.' }), {
-        status: 400
-      })
-    }
-
-    if (!format) {
-      return new Response(
-        JSON.stringify({ error: 'No export format was specified.' }),
-        {
+      if (graphs.length === 0) {
+        return new Response(JSON.stringify({ error: 'No graphs to export.' }), {
           status: 400
-        }
-      )
-    }
+        })
+      }
 
-    const formatConfig = EXPORT_FORMATS[format]
+      if (!format) {
+        return new Response(
+          JSON.stringify({ error: 'No export format was specified.' }),
+          {
+            status: 400
+          }
+        )
+      }
 
-    if (!formatConfig) {
-      return new Response(
-        JSON.stringify({ error: "That format isn't supported." }),
-        {
-          status: 400
-        }
-      )
-    }
+      const formatConfig = EXPORT_FORMATS[format]
 
-    const fileLengthLimit = limitParam
-      ? Number(limitParam)
-      : defaultFileLengthLimit
-    const effectiveLimit =
-      Number.isFinite(fileLengthLimit) && fileLengthLimit > 0
-        ? fileLengthLimit
+      if (!formatConfig) {
+        return new Response(
+          JSON.stringify({ error: "That format isn't supported." }),
+          {
+            status: 400
+          }
+        )
+      }
+
+      const fileLengthLimit = limitParam
+        ? Number(limitParam)
         : defaultFileLengthLimit
+      const effectiveLimit =
+        Number.isFinite(fileLengthLimit) && fileLengthLimit > 0
+          ? fileLengthLimit
+          : defaultFileLengthLimit
 
-    const artifacts: ExportArtifact[] = []
-    const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, '')
+      const artifacts: ExportArtifact[] = []
+      const timestamp = new Date().toISOString().replace(/[-:.TZ]/g, '')
 
-    for (let index = 0; index < graphs.length; index++) {
-      const graphIri = graphs[index]
-      const safeGraphName = slugify(graphIri, `graph-${index + 1}`)
-      const uniqueSuffix = crypto.randomBytes(4).toString('hex')
-      const basePrefix = `${timestamp}_${index + 1}_${uniqueSuffix}_`
-      const virtPrefix = buildVirtuosoPrefix(basePrefix)
+      for (let index = 0; index < graphs.length; index++) {
+        const graphIri = graphs[index]
+        const safeGraphName = slugify(graphIri, `graph-${index + 1}`)
+        const uniqueSuffix = crypto.randomBytes(4).toString('hex')
+        const basePrefix = `${timestamp}_${index + 1}_${uniqueSuffix}_`
+        const virtPrefix = buildVirtuosoPrefix(basePrefix)
 
-      await runVirtuosoDump(
-        graphIri,
-        formatConfig.procedure,
-        virtPrefix,
-        effectiveLimit
-      )
-      const files = await collectArtifacts(basePrefix, formatConfig.extension)
+        await runVirtuosoDump(
+          graphIri,
+          formatConfig.procedure,
+          virtPrefix,
+          effectiveLimit
+        )
+        const files = await collectArtifacts(basePrefix, formatConfig.extension)
 
-      if (files.length === 0) {
-        throw new Error(`Nothing was exported for ${graphIri}.`)
+        if (files.length === 0) {
+          throw new Error(`Nothing was exported for ${graphIri}.`)
+        }
+
+        artifacts.push({
+          graph: graphIri,
+          displayName: safeGraphName,
+          files,
+          extension: formatConfig.extension
+        })
       }
 
-      artifacts.push({
-        graph: graphIri,
-        displayName: safeGraphName,
-        files,
-        extension: formatConfig.extension
-      })
-    }
+      const downloadBaseName = sanitizeFilename(
+        filename,
+        artifacts.length === 1
+          ? artifacts[0].displayName
+          : `graphs-${timestamp}`
+      )
 
-    const downloadBaseName = sanitizeFilename(
-      filename,
-      artifacts.length === 1 ? artifacts[0].displayName : `graphs-${timestamp}`
-    )
+      if (artifacts.length === 1) {
+        const singleBody = createSingleGraphStream(artifacts[0])
+        const singleHeaders = new Headers()
+        singleHeaders.set('Content-Type', formatConfig.contentType)
+        singleHeaders.set(
+          'Content-Disposition',
+          `attachment; filename="${downloadBaseName}.${artifacts[0].extension}"`
+        )
+        return new Response(singleBody, { status: 200, headers: singleHeaders })
+      }
 
-    if (artifacts.length === 1) {
-      const singleBody = createSingleGraphStream(artifacts[0])
-      const singleHeaders = new Headers()
-      singleHeaders.set('Content-Type', formatConfig.contentType)
-      singleHeaders.set(
+      const zipBody = createZipStream(artifacts)
+      const zipHeaders = new Headers()
+      zipHeaders.set('Content-Type', 'application/zip')
+      zipHeaders.set(
         'Content-Disposition',
-        `attachment; filename="${downloadBaseName}.${artifacts[0].extension}"`
+        `attachment; filename="${downloadBaseName}.zip"`
       )
-      return new Response(singleBody, { status: 200, headers: singleHeaders })
+      return new Response(zipBody, { status: 200, headers: zipHeaders })
+    } catch (error: unknown) {
+      console.error('Graph export failed', error)
+      return new Response(
+        JSON.stringify({
+          error: "Couldn't export the graph.",
+          message: (error as Error).message
+        }),
+        {
+          status: 500
+        }
+      )
     }
-
-    const zipBody = createZipStream(artifacts)
-    const zipHeaders = new Headers()
-    zipHeaders.set('Content-Type', 'application/zip')
-    zipHeaders.set(
-      'Content-Disposition',
-      `attachment; filename="${downloadBaseName}.zip"`
-    )
-    return new Response(zipBody, { status: 200, headers: zipHeaders })
-  } catch (error: unknown) {
-    console.error('Graph export failed', error)
-    return new Response(
-      JSON.stringify({
-        error: "Couldn't export the graph.",
-        message: (error as Error).message
-      }),
-      {
-        status: 500
-      }
-    )
   }
-}
+)
