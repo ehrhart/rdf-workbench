@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { QueryError } from '@/lib/errors'
-import { getRuntimeConfig } from '@/lib/runtime/config'
+import { getProviderConfig } from '@/lib/runtime/config'
 import { assertSafeSparqlIri, buildLoadQuery } from '@/providers/spec/iri'
 import { oxigraphSparqlTransport } from './sparql'
 
@@ -11,16 +11,8 @@ const TRIPLE_FORMATS = new Set([
   'application/rdf+xml'
 ])
 
-function config() {
-  const value = getRuntimeConfig()
-  if (value.TRIPLESTORE_PROVIDER !== 'oxigraph') {
-    throw new Error('Oxigraph store requested in a different deployment')
-  }
-  return value
-}
-
 function storeEndpoint(): URL {
-  const endpoint = new URL(config().SPARQL_ENDPOINT)
+  const endpoint = new URL(getProviderConfig('oxigraph').SPARQL_ENDPOINT)
   endpoint.pathname = endpoint.pathname.replace(/\/[^/]*$/, '/store')
   return endpoint
 }

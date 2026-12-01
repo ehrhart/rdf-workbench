@@ -2,20 +2,12 @@ import 'server-only'
 
 import { ConnectionError } from '@/lib/errors'
 import { tryCatch } from '@/lib/result'
-import {
-  getRuntimeConfig,
-  type VirtuosoRuntimeConfig
-} from '@/lib/runtime/config'
+import { getProviderConfig } from '@/lib/runtime/config'
 import { executeIsqlCommand } from '@/providers/virtuoso/odbc-connection'
 
-export function getVirtuosoConfig(): VirtuosoRuntimeConfig {
-  const config = getRuntimeConfig()
-  if (config.TRIPLESTORE_PROVIDER !== 'virtuoso') {
-    throw new Error('Virtuoso capability requested in a QLever deployment')
-  }
-  return config
+export function getVirtuosoConfig() {
+  return getProviderConfig('virtuoso')
 }
-
 export async function cfgItemValue(
   section: string,
   key: string

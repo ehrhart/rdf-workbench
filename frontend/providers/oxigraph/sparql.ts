@@ -1,22 +1,11 @@
 import 'server-only'
 
-import {
-  getRuntimeConfig,
-  type OxigraphRuntimeConfig
-} from '@/lib/runtime/config'
+import { getProviderConfig } from '@/lib/runtime/config'
 import { createSpecSparqlTransport } from '@/providers/spec/sparql'
-
-function config(): OxigraphRuntimeConfig {
-  const value = getRuntimeConfig()
-  if (value.TRIPLESTORE_PROVIDER !== 'oxigraph') {
-    throw new Error('Oxigraph transport requested in a different deployment')
-  }
-  return value
-}
 
 export const oxigraphSparqlTransport = createSpecSparqlTransport({
   resolveConnection: () => {
-    const value = config()
+    const value = getProviderConfig('oxigraph')
     return {
       label: 'Oxigraph',
       endpoint: value.SPARQL_ENDPOINT,

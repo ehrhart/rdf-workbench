@@ -1,20 +1,12 @@
 import 'server-only'
 
-import { getRuntimeConfig } from '@/lib/runtime/config'
+import { getProviderConfig } from '@/lib/runtime/config'
 import { createHttpSparqlTransport } from '@/lib/sparql/http-transport'
 import { GRAPH_FORMATS, TABULAR_FORMATS } from '@/lib/sparql/negotiation'
 
-function config() {
-  const value = getRuntimeConfig()
-  if (value.TRIPLESTORE_PROVIDER !== 'virtuoso') {
-    throw new Error('Virtuoso transport requested in a QLever deployment')
-  }
-  return value
-}
-
 export const virtuosoSparqlTransport = createHttpSparqlTransport({
   connection: (req) => {
-    const value = config()
+    const value = getProviderConfig('virtuoso')
     return {
       label: 'Virtuoso',
       endpoint: value.SPARQL_ENDPOINT,

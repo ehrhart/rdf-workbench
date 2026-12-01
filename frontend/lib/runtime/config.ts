@@ -86,6 +86,25 @@ export function getRuntimeConfig(): RuntimeConfig {
   return cachedConfig
 }
 
+export type ProviderConfig<P extends TriplestoreProvider> = Extract<
+  RuntimeConfig,
+  { TRIPLESTORE_PROVIDER: P }
+>
+
+export function getProviderConfig<P extends TriplestoreProvider>(
+  provider: P
+): ProviderConfig<P> {
+  const value = getRuntimeConfig()
+  if (value.TRIPLESTORE_PROVIDER !== provider) {
+    throw new Error(
+      `Provider mismatch: this deployment runs ${value.TRIPLESTORE_PROVIDER}, but ${provider} code was requested`
+    )
+  }
+  // The guard above proved the discriminant; TypeScript cannot correlate
+  // the generic P with the union member, so the narrowing is asserted.
+  return value as ProviderConfig<P>
+}
+
 export function getWorkbenchName(): string {
   return process.env.WORKBENCH_NAME?.trim() || 'RDF Workbench'
 }

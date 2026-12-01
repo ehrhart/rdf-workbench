@@ -4,7 +4,7 @@ import { buildNavigation } from '@/config/navigation'
 import { dereferenceRepository } from '@/lib/dereference/repository'
 import { localAuthAdapter } from '@/lib/local-auth'
 import { registryQueryMonitor, withQueryMonitoring } from '@/lib/query-monitor'
-import { getRuntimeConfig } from '@/lib/runtime/config'
+import { getProviderConfig } from '@/lib/runtime/config'
 import type {
   FeatureId,
   SparqlTransport,
@@ -58,10 +58,7 @@ export const virtuosoRuntime: WorkbenchRuntime = {
   queryMonitor: registryQueryMonitor,
   textSearch: { getResourceSuggestions },
   async getEndpointOverview() {
-    const config = getRuntimeConfig()
-    if (config.TRIPLESTORE_PROVIDER !== 'virtuoso') {
-      throw new Error('Virtuoso runtime used with a different provider')
-    }
+    const config = getProviderConfig('virtuoso')
     const [stats, adapter] = await Promise.all([
       getEndpointStats(),
       fetch(new URL('/health', config.VIRTUOSO_ADAPTER_URL), {

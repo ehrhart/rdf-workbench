@@ -1,13 +1,10 @@
 import 'server-only'
 
-import { getRuntimeConfig } from '@/lib/runtime/config'
+import { getProviderConfig } from '@/lib/runtime/config'
 import type { EndpointOverview } from '@/lib/runtime/contracts'
 
 function endpointUrl(pathname = '', search = ''): URL {
-  const config = getRuntimeConfig()
-  if (config.TRIPLESTORE_PROVIDER !== 'qlever') {
-    throw new Error('QLever overview requested in a Virtuoso deployment')
-  }
+  const config = getProviderConfig('qlever')
   const url = new URL(config.SPARQL_ENDPOINT)
   if (pathname) {
     url.pathname = `${url.pathname.replace(/\/$/, '')}/${pathname.replace(/^\//, '')}`
