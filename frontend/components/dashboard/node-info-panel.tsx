@@ -21,7 +21,7 @@ import {
   AccordionItem,
   AccordionTrigger
 } from '../ui/accordion'
-import type { Node } from './graph-visualization'
+import type { Node } from './graph-model'
 
 interface Property {
   key: string
