@@ -11,7 +11,6 @@ import {
   resolveSharedPath,
   SHARED_ROOT
 } from '../file-operations'
-import { logger } from '../logger'
 import type { ErrorResponse } from '../types'
 
 const EXPORTS_SUBDIRECTORY = 'exports'
@@ -40,56 +39,40 @@ export async function listSharedFiles(
 
   const extension = extensionParam.trim().replace(/^\.+/, '').toLowerCase()
 
-  try {
-    if (!subdirParam || subdirParam === EXPORTS_SUBDIRECTORY) {
-      await ensureExportsDirectory()
-    }
-
-    const targetDir = resolveSharedPath(subdirParam || '.')
-    const entries = await fsp.readdir(targetDir, { withFileTypes: true })
-
-    const files: SharedFileEntry[] = []
-    for (const entry of entries) {
-      if (!entry.isFile()) continue
-      if (prefix && !entry.name.startsWith(prefix)) continue
-      if (extension && !entry.name.toLowerCase().endsWith(`.${extension}`))
-        continue
-
-      const absolutePath = path.join(targetDir, entry.name)
-      const stats = await fsp.stat(absolutePath)
-      const relativePath = path
-        .relative(SHARED_ROOT, absolutePath)
-        .replace(/\\/g, '/')
-
-      files.push({
-        name: entry.name,
-        relativePath,
-        size: stats.size,
-        modified: stats.mtime.toISOString()
-      })
-    }
-
-    files.sort((a, b) => a.name.localeCompare(b.name))
-
-    res.json({
-      directory:
-        path.relative(SHARED_ROOT, targetDir).replace(/\\/g, '/') || '.',
-      files
-    })
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Failed to list shared files', {
-      error: err.message,
-      subdir: subdirParam,
-      prefix,
-      extension
-    })
-    res.status(500).json({
-      error: 'Failed to list files',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
+  if (!subdirParam || subdirParam === EXPORTS_SUBDIRECTORY) {
+    await ensureExportsDirectory()
   }
+
+  const targetDir = resolveSharedPath(subdirParam || '.')
+  const entries = await fsp.readdir(targetDir, { withFileTypes: true })
+
+  const files: SharedFileEntry[] = []
+  for (const entry of entries) {
+    if (!entry.isFile()) continue
+    if (prefix && !entry.name.startsWith(prefix)) continue
+    if (extension && !entry.name.toLowerCase().endsWith(`.${extension}`))
+      continue
+
+    const absolutePath = path.join(targetDir, entry.name)
+    const stats = await fsp.stat(absolutePath)
+    const relativePath = path
+      .relative(SHARED_ROOT, absolutePath)
+      .replace(/\\/g, '/')
+
+    files.push({
+      name: entry.name,
+      relativePath,
+      size: stats.size,
+      modified: stats.mtime.toISOString()
+    })
+  }
+
+  files.sort((a, b) => a.name.localeCompare(b.name))
+
+  res.json({
+    directory: path.relative(SHARED_ROOT, targetDir).replace(/\\/g, '/') || '.',
+    files
+  })
 }
 
 export async function downloadSharedFile(
@@ -147,14 +130,7 @@ export async function downloadSharedFile(
       return
     }
 
-    logger.error('Failed to stream shared file', {
-      error: err.message,
-      path: relativePathParam
-    })
-    res.status(500).json({
-      error: 'Failed to stream file',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
+    throw error
   }
 }
 
@@ -196,13 +172,6 @@ export async function deleteSharedFiles(
       return
     }
 
-    logger.error('Failed to delete shared files', {
-      error: err.message,
-      paths
-    })
-    res.status(500).json({
-      error: 'Failed to delete files',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
+    throw error
   }
 }

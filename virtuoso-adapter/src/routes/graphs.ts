@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express'
 import { withConnection } from '../database'
-import { logger } from '../logger'
+import { logger, runInBackground } from '../logger'
 import type { ErrorResponse } from '../types'
 
 /**
@@ -21,56 +21,35 @@ export async function deleteGraphAsync(
     return
   }
 
-  try {
-    // An IRIREF cannot contain these characters, so any occurrence means
-    // the value is either malformed or trying to break out of the graph
-    // token. Express already percent-decodes route params.
-    if (/[\s<>"{}|^`\\]/.test(graphUri)) {
-      res.status(400).json({
-        error: 'Invalid graph URI',
-        message: 'The graph URI contains characters not allowed in an IRI'
-      } as ErrorResponse)
-      return
-    }
-
-    // Using setImmediate to ensure the response is sent immediately
-    setImmediate(() => {
-      void withConnection(async (connection) => {
-        const command = `SPARQL DEFINE sql:log-enable 3\nCLEAR SILENT GRAPH <${graphUri}>`
-
-        logger.info('Starting async graph deletion', {
-          graphUri
-        })
-
-        await connection.query(command)
-
-        logger.info('Graph deletion completed', {
-          graphUri
-        })
-      }).catch((error) => {
-        const err = error as Error
-        logger.error('Error during async graph deletion', {
-          error: err.message,
-          graphUri
-        })
-      })
-    })
-
-    res.status(202).json({
-      message: 'Graph deletion initiated',
-      graphUri
-    })
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error initiating graph deletion', {
-      error: err.message,
-      graphUri
-    })
-    res.status(500).json({
-      error: 'Failed to initiate graph deletion',
-      message: 'The request could not be completed'
+  // An IRIREF cannot contain these characters, so any occurrence means
+  // the value is either malformed or trying to break out of the graph
+  // token. Express already percent-decodes route params.
+  if (/[\s<>"{}|^`\\]/.test(graphUri)) {
+    res.status(400).json({
+      error: 'Invalid graph URI',
+      message: 'The graph URI contains characters not allowed in an IRI'
     } as ErrorResponse)
     return
   }
+
+  runInBackground(`async graph deletion of ${graphUri}`, () =>
+    withConnection(async (connection) => {
+      const command = `SPARQL DEFINE sql:log-enable 3\nCLEAR SILENT GRAPH <${graphUri}>`
+
+      logger.info('Starting async graph deletion', {
+        graphUri
+      })
+
+      await connection.query(command)
+
+      logger.info('Graph deletion completed', {
+        graphUri
+      })
+    })
+  )
+
+  res.status(202).json({
+    message: 'Graph deletion initiated',
+    graphUri
+  })
 }

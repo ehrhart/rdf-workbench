@@ -18,7 +18,7 @@ import {
   saveRemoteFile,
   saveTextSnippet
 } from '../file-operations'
-import { logger } from '../logger'
+import { logger, runInBackground } from '../logger'
 import type {
   BulkLoadRequest,
   BulkLoadResponse,
@@ -60,19 +60,8 @@ export async function ensureDirectory(
   _req: Request,
   res: Response
 ): Promise<void> {
-  try {
-    const result = await ensureImportsDirectory()
-    res.json(result)
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error ensuring imports directory', { error: err.message })
-    res.status(500).json({
-      error: 'Failed to ensure imports directory',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  const result = await ensureImportsDirectory()
+  res.json(result)
 }
 
 export const uploadFile = [
@@ -88,45 +77,30 @@ export const uploadFile = [
       return
     }
 
-    try {
-      const uploadDuration = Date.now() - startTime
-      const fileSizeMB = (req.file.size / 1024 / 1024).toFixed(2)
-      const throughputMBps = (
-        req.file.size /
-        1024 /
-        1024 /
-        (uploadDuration / 1000)
-      ).toFixed(2)
+    const uploadDuration = Date.now() - startTime
+    const fileSizeMB = (req.file.size / 1024 / 1024).toFixed(2)
+    const throughputMBps = (
+      req.file.size /
+      1024 /
+      1024 /
+      (uploadDuration / 1000)
+    ).toFixed(2)
 
-      logger.info('File uploaded to imports folder', {
-        filename: req.file.filename,
-        originalname: req.file.originalname,
-        size: req.file.size,
-        sizeMB: fileSizeMB,
-        durationMs: uploadDuration,
-        throughputMBps,
-        path: IMPORTS_PATH
-      })
+    logger.info('File uploaded to imports folder', {
+      filename: req.file.filename,
+      originalname: req.file.originalname,
+      size: req.file.size,
+      sizeMB: fileSizeMB,
+      durationMs: uploadDuration,
+      throughputMBps,
+      path: IMPORTS_PATH
+    })
 
-      res.json({
-        filename: req.file.filename,
-        size: req.file.size,
-        path: IMPORTS_PATH
-      })
-      return
-    } catch (error) {
-      const err = error as Error
-      logger.error('Error uploading file to imports folder', {
-        error: err.message,
-        filename: req.file.originalname,
-        durationMs: Date.now() - startTime
-      })
-      res.status(500).json({
-        error: 'Failed to upload file to imports folder',
-        message: 'The request could not be completed'
-      } as ErrorResponse)
-      return
-    }
+    res.json({
+      filename: req.file.filename,
+      size: req.file.size,
+      path: IMPORTS_PATH
+    })
   }
 ]
 
@@ -144,22 +118,8 @@ export async function uploadFromUrl(
     return
   }
 
-  try {
-    const result = await saveRemoteFile(url, undefined, extension)
-    res.json(result)
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error importing RDF from URL', {
-      url,
-      error: err.message
-    })
-    res.status(500).json({
-      error: 'Failed to import from URL',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  const result = await saveRemoteFile(url, undefined, extension)
+  res.json(result)
 }
 
 export async function uploadSnippet(
@@ -176,21 +136,8 @@ export async function uploadSnippet(
     return
   }
 
-  try {
-    const result = await saveTextSnippet(content, undefined, extension)
-    res.json(result)
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error saving RDF snippet', {
-      error: err.message
-    })
-    res.status(500).json({
-      error: 'Failed to save snippet',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  const result = await saveTextSnippet(content, undefined, extension)
+  res.json(result)
 }
 
 export async function bulkLoad(req: Request, res: Response): Promise<void> {
@@ -213,86 +160,34 @@ export async function bulkLoad(req: Request, res: Response): Promise<void> {
     return
   }
 
-  try {
-    const jobId = await registerBulkLoadJob(filename, graphIri)
+  const jobId = await registerBulkLoadJob(filename, graphIri)
 
-    startBulkLoad().catch((error) => {
-      logger.error('Background bulk load failed to start', {
-        error: (error as Error).message
-      })
-    })
+  runInBackground('bulk load', () => startBulkLoad())
 
-    res.json({
-      jobId,
-      status: 'queued',
-      message: 'Bulk load job queued successfully'
-    } as BulkLoadResponse)
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error creating bulk load job', {
-      error: err.message,
-      filename,
-      graphIri
-    })
-    res.status(500).json({
-      error: 'Failed to create bulk load job',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  res.json({
+    jobId,
+    status: 'queued',
+    message: 'Bulk load job queued successfully'
+  } as BulkLoadResponse)
 }
 
 export async function getJobStatus(req: Request, res: Response): Promise<void> {
   const jobId = String(req.params.jobId)
 
-  try {
-    const jobStatus = await getBulkLoadJobStatus(jobId)
-    res.json(jobStatus)
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error fetching job status', { error: err.message, jobId })
-    res.status(500).json({
-      error: 'Failed to fetch job status',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  const jobStatus = await getBulkLoadJobStatus(jobId)
+  res.json(jobStatus)
 }
 
 export async function getAllJobs(req: Request, res: Response): Promise<void> {
-  try {
-    const jobs = await getAllBulkLoadJobs()
-    res.json({ jobs })
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error fetching all jobs', { error: err.message })
-    res.status(500).json({
-      error: 'Failed to fetch jobs',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  const jobs = await getAllBulkLoadJobs()
+  res.json({ jobs })
 }
 
 export async function cancelJob(req: Request, res: Response): Promise<void> {
   const jobId = String(req.params.jobId)
 
-  try {
-    await cancelBulkLoadJob(jobId)
-    res.json({ success: true, message: 'Job cancelled successfully' })
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error cancelling job', { error: err.message, jobId })
-    res.status(500).json({
-      error: 'Failed to cancel job',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  await cancelBulkLoadJob(jobId)
+  res.json({ success: true, message: 'Job cancelled successfully' })
 }
 
 export async function deleteFileHandler(
@@ -301,23 +196,9 @@ export async function deleteFileHandler(
 ): Promise<void> {
   const filename = String(req.params.filename)
 
-  try {
-    await deleteFile(filename)
+  await deleteFile(filename)
 
-    await removeBulkLoadJobsForFile(filename)
+  await removeBulkLoadJobsForFile(filename)
 
-    res.json({ success: true, message: 'File deleted successfully' })
-    return
-  } catch (error) {
-    const err = error as Error
-    logger.error('Error deleting file from imports folder', {
-      error: err.message,
-      filename
-    })
-    res.status(500).json({
-      error: 'Failed to delete file',
-      message: 'The request could not be completed'
-    } as ErrorResponse)
-    return
-  }
+  res.json({ success: true, message: 'File deleted successfully' })
 }
