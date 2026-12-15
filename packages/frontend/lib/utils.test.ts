@@ -12,4 +12,11 @@ describe('formatBytes', () => {
     expect(formatBytes(1000)).toBe('1 KB')
     expect(formatBytes(1500000)).toBe('1.5 MB')
   })
+
+  it('returns 0 Bytes for fractional, negative and non-finite values', () => {
+    expect(formatBytes(0.5)).toBe('0 Bytes')
+    expect(formatBytes(-1024)).toBe('0 Bytes')
+    expect(formatBytes(Number.NaN)).toBe('0 Bytes')
+    expect(formatBytes(Number.POSITIVE_INFINITY)).toBe('0 Bytes')
+  })
 })
