@@ -65,6 +65,7 @@
     "sparqljs": "^3.7.4",
     "tailwindcss-animate": "^1.0.7",
     "use-stick-to-bottom": "^1.1.6",
+    "virtuoso-adapter": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {

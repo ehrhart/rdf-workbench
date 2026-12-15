@@ -1,25 +1,20 @@
 'use server'
 
+import type {
+  StatementExecutionResult as AdapterStatementExecutionResult,
+  StatementExecutionStatus as AdapterStatementExecutionStatus,
+  QueryResponse
+} from 'virtuoso-adapter'
 import { AuthError, ConnectionError, QueryError } from '@/lib/errors'
 import { getRuntimeConfig } from '@/lib/runtime/config'
 
-export type StatementExecutionStatus = 'success' | 'error'
+export type StatementExecutionStatus = AdapterStatementExecutionStatus
 
-export interface StatementExecutionResult<T = Record<string, unknown>> {
-  statement: string
-  rows: T[]
-  rowCount: number
-  status: StatementExecutionStatus
-  errorMessage?: string
-  errorCode?: string
-}
+export type StatementExecutionResult<T = Record<string, unknown>> =
+  AdapterStatementExecutionResult<T>
 
-export interface VirtuosoAdapterResponse<T = Record<string, unknown>> {
-  results: T[]
-  statements?: StatementExecutionResult<T>[]
-  hasErrors?: boolean
-  errorMessage?: string
-}
+export type VirtuosoAdapterResponse<T = Record<string, unknown>> =
+  QueryResponse<T>
 
 type RawVirtuosoAdapterResponse<T> = Partial<VirtuosoAdapterResponse<T>> & {
   error?: string

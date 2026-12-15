@@ -25,18 +25,18 @@ export interface HealthResponse {
 
 export type StatementExecutionStatus = 'success' | 'error'
 
-export interface StatementExecutionResult {
+export interface StatementExecutionResult<T = Record<string, unknown>> {
   statement: string
-  rows: Record<string, unknown>[]
+  rows: T[]
   rowCount: number
   status: StatementExecutionStatus
   errorMessage?: string
   errorCode?: string
 }
 
-export interface QueryResponse {
-  results: Record<string, unknown>[]
-  statements?: StatementExecutionResult[]
+export interface QueryResponse<T = Record<string, unknown>> {
+  results: T[]
+  statements?: StatementExecutionResult<T>[]
   hasErrors?: boolean
   errorMessage?: string
 }

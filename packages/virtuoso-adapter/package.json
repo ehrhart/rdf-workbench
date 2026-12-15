@@ -1,7 +1,7 @@
 {
   "name": "virtuoso-adapter",
   "version": "1.0.0",
-  "main": "index.js",
+  "types": "./src/types.ts",
   "scripts": {
     "start": "node dist/server.js",
     "dev": "ts-node src/server.ts",
