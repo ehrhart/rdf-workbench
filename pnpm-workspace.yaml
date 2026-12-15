@@ -1,0 +1,14 @@
+packages:
+  - packages/*
+
+allowBuilds:
+  '@fortawesome/fontawesome-common-types': true
+  '@fortawesome/free-solid-svg-icons': true
+  sharp: true
+  unrs-resolver: true
+  odbc@https://codeload.github.com/ehrhart/node-odbc/tar.gz/ac483c5ec762ba704f9c3d3722ae982a33d62104: true
+  better-sqlite3: false
+  lefthook: false
+
+overrides:
+  decode-uri-component: 0.5.0

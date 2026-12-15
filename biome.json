@@ -27,7 +27,7 @@
     "rules": {
       "preset": "recommended"
     },
-    "includes": ["**", "!frontend/components/ui/**"]
+    "includes": ["**", "!packages/frontend/components/ui/**"]
   },
   "css": {
     "parser": {

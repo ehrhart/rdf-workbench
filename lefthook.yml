@@ -3,7 +3,7 @@
 pre-commit:
   jobs:
     - name: frontend-biome
-      root: frontend
+      root: packages/frontend
       run: pnpm exec biome check --write --no-errors-on-unmatched {staged_files}
       stage_fixed: true
 
@@ -11,9 +11,9 @@ pre-push:
   piped: true
   jobs:
     - name: adapter-build
-      root: virtuoso-adapter
+      root: packages/virtuoso-adapter
       run: pnpm build
 
     - name: frontend-build
-      root: frontend
+      root: packages/frontend
       run: pnpm build

@@ -357,18 +357,18 @@ with their defaults.
 From the repository root:
 
 ```bash
-cd frontend
+cd packages/frontend
 pnpm install
-cp ../.env.example .env.local
+cp ../../.env.example .env.local
 pnpm dev
 ```
 
 ### Virtuoso adapter
 
 ```bash
-cd virtuoso-adapter
-npm install
-npm run dev
+cd packages/virtuoso-adapter
+pnpm install
+pnpm dev
 ```
 
 ### Oxigraph

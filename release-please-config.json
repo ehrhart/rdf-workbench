@@ -5,7 +5,7 @@
       "extra-files": [
         {
           "type": "json",
-          "path": "frontend/package.json",
+          "path": "packages/frontend/package.json",
           "jsonpath": "$.version"
         }
       ]
