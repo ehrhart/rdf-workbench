@@ -7,6 +7,7 @@ import type { PrefixEntry } from '@/components/prefixes/prefix-conflict-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import { copyToClipboard } from '@/lib/client/clipboard'
 
 export function SelectionBar({
   table,
@@ -15,7 +16,7 @@ export function SelectionBar({
 }: {
   table: Table<PrefixEntry>
   setRowSelection: (selection: RowSelectionState) => void
-  handleDeleteSelected: () => Promise<void>
+  handleDeleteSelected: () => void
 }) {
   return (
     <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300">
@@ -59,7 +60,7 @@ export function SelectionBar({
                         `PREFIX ${row.original.prefix}: <${row.original.namespace}>`
                     )
                     .join('\n')
-                  navigator.clipboard.writeText(sparqlDeclarations)
+                  void copyToClipboard(sparqlDeclarations)
                   toast.success('SPARQL declarations copied')
                 }}
                 className="gap-2"

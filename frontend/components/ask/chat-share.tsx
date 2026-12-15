@@ -20,6 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { copyToClipboard } from '@/lib/client/clipboard'
 
 interface ShareInfo {
   id: string
@@ -71,9 +72,7 @@ export function ChatShareButton() {
 
   const copyShareLink = async (info: ShareInfo) => {
     try {
-      await navigator.clipboard.writeText(
-        `${window.location.origin}/share/${info.id}`
-      )
+      await copyToClipboard(`${window.location.origin}/share/${info.id}`)
       toast.success('Link copied')
     } catch {
       toast.error("Couldn't copy the link. Try again.")

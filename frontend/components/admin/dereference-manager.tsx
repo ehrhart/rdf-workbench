@@ -8,6 +8,8 @@ import {
   removeDereferencePathAction,
   renameDereferencePathAction
 } from '@/app/(dashboard)/admin/dereference/actions'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -58,6 +60,8 @@ export function DereferenceManager({
   const [renameTarget, setRenameTarget] = useState<DereferencePath | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [isRenaming, setIsRenaming] = useState(false)
+  const [removeTarget, setRemoveTarget] = useState<DereferencePath | null>(null)
+  const removeDialog = useAsyncAction()
 
   const addWarning = newPath.trim()
     ? dereferencePathIssue(newPath, reservedPaths)
@@ -121,24 +125,36 @@ export function DereferenceManager({
     }
   }
 
-  const handleRemove = async (entry: DereferencePath) => {
-    const confirmed = window.confirm(
-      `Remove "/${entry.path}"? URLs under this path stop working.`
+  const openRemove = (entry: DereferencePath) => {
+    setRemoveTarget(entry)
+    removeDialog.open()
+  }
+
+  const resetRemoveDialog = () => {
+    setRemoveTarget(null)
+    removeDialog.close()
+  }
+
+  const startRemove = () => {
+    const entry = removeTarget
+    if (!entry) return
+    void removeDialog.run(
+      async () => {
+        setPending(entry.path)
+        const result = await removeDereferencePathAction(entry.path)
+        setPending(null)
+
+        if (result.ok) {
+          setPaths((current) =>
+            current.filter((candidate) => candidate.path !== entry.path)
+          )
+          toast.success(result.message)
+        } else {
+          toast.error(result.message)
+        }
+      },
+      { onSuccess: resetRemoveDialog }
     )
-    if (!confirmed) return
-
-    setPending(entry.path)
-    const result = await removeDereferencePathAction(entry.path)
-    setPending(null)
-
-    if (result.ok) {
-      setPaths((current) =>
-        current.filter((candidate) => candidate.path !== entry.path)
-      )
-      toast.success(result.message)
-    } else {
-      toast.error(result.message)
-    }
   }
 
   return (
@@ -247,7 +263,7 @@ export function DereferenceManager({
                               size="icon"
                               className="h-8 w-8 text-destructive hover:text-destructive"
                               disabled={pending !== null}
-                              onClick={() => void handleRemove(entry)}
+                              onClick={() => openRemove(entry)}
                             >
                               {pending === entry.path ? (
                                 <Loader2 className="size-4 animate-spin" />
@@ -336,6 +352,21 @@ export function DereferenceManager({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AsyncConfirmDialog
+        state={removeDialog.state}
+        title={
+          removeTarget ? `Remove "/${removeTarget.path}"?` : 'Remove path?'
+        }
+        description="URLs under this path stop working."
+        confirmLabel="Remove"
+        busyLabel="Removing…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't remove the path"
+        onConfirm={startRemove}
+        onRetry={startRemove}
+        onClose={resetRemoveDialog}
+      />
     </div>
   )
 }

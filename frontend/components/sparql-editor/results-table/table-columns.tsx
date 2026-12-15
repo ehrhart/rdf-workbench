@@ -10,6 +10,7 @@ import {
   XIcon
 } from 'lucide-react'
 import { useCallback, useState } from 'react'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import { prefixedIri } from '@/lib/utils'
 import type { SparqlBindingValue } from '../../../types'
 import { ColumnFilterDropdown } from '../../tables/ColumnFilterDropdown'
@@ -197,7 +198,7 @@ const CopyableCell = ({
 
   const handleCopy = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(value)
+      await copyToClipboard(value)
       setCopyStatus('success')
       setTimeout(() => setCopyStatus('idle'), 1500)
     } catch (err) {

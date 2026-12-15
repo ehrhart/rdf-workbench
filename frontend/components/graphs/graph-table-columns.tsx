@@ -25,6 +25,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import type { DownloadFormat } from '@/lib/runtime/contracts'
 import { GRAPH_EXPORT_FILE_TYPES, type GraphExportFileType } from '@/lib/utils'
 import type { NamedGraph } from '@/types'
@@ -140,7 +141,7 @@ export function createGraphColumns({
             <DropdownMenuContent align="end">
               <DropdownMenuItem
                 onClick={() => {
-                  navigator.clipboard.writeText(graph.uri)
+                  void copyToClipboard(graph.uri)
                   toast.success('Graph URI copied')
                 }}
               >

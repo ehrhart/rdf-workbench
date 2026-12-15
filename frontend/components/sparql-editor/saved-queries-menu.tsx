@@ -15,6 +15,8 @@ import {
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import {
   createSavedQueryClient,
   deleteSavedQueryClient,
@@ -68,6 +70,8 @@ export function SavedQueriesMenu({
   const [isLoadingList, setIsLoadingList] = useState(false)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [dialogMode, setDialogMode] = useState<DialogMode>('create')
+  const [deleteTarget, setDeleteTarget] = useState<SavedQuery | null>(null)
+  const deleteDialog = useAsyncAction()
   const [draftName, setDraftName] = useState('')
   const [draftQuery, setDraftQuery] = useState('')
   const [isSaving, setIsSaving] = useState(false)
@@ -194,25 +198,40 @@ export function SavedQueriesMenu({
     upsertSavedQueryLocally
   ])
 
-  const handleDelete = useCallback(async (saved: SavedQuery) => {
-    const confirmed = window.confirm(
-      `Delete "${saved.name}" for everyone? This cannot be undone.`
-    )
-    if (!confirmed) return
+  const handleDelete = useCallback(
+    (saved: SavedQuery) => {
+      setDeleteTarget(saved)
+      deleteDialog.open()
+    },
+    [deleteDialog]
+  )
 
-    try {
-      await deleteSavedQueryClient(saved.id)
-      setSavedQueries((current) =>
-        current.filter((item) => item.id !== saved.id)
-      )
-      toast.success('Saved query deleted')
-    } catch (error) {
-      console.error('Failed to delete saved query', error)
-      const message =
-        error instanceof Error ? error.message : "Couldn't delete the query"
-      toast.error(message)
-    }
-  }, [])
+  const resetDeleteDialog = useCallback(() => {
+    setDeleteTarget(null)
+    deleteDialog.close()
+  }, [deleteDialog])
+
+  const startDelete = useCallback(() => {
+    const saved = deleteTarget
+    if (!saved) return
+    void deleteDialog.run(
+      async () => {
+        try {
+          await deleteSavedQueryClient(saved.id)
+          setSavedQueries((current) =>
+            current.filter((item) => item.id !== saved.id)
+          )
+          toast.success('Saved query deleted')
+        } catch (error) {
+          console.error('Failed to delete saved query', error)
+          const message =
+            error instanceof Error ? error.message : "Couldn't delete the query"
+          toast.error(message)
+        }
+      },
+      { onSuccess: resetDeleteDialog }
+    )
+  }, [deleteDialog, deleteTarget, resetDeleteDialog])
 
   const handleOpenSavedQuery = useCallback(
     async (saved: SavedQuery) => {
@@ -356,7 +375,8 @@ export function SavedQueriesMenu({
                               className="h-7 w-7 text-destructive hover:text-destructive"
                               onClick={(event) => {
                                 event.stopPropagation()
-                                void handleDelete(saved)
+                                setIsDropdownOpen(false)
+                                handleDelete(saved)
                               }}
                             >
                               <Trash2 className="size-4" />
@@ -445,6 +465,23 @@ export function SavedQueriesMenu({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AsyncConfirmDialog
+        state={deleteDialog.state}
+        title={
+          deleteTarget
+            ? `Delete "${deleteTarget.name}" for everyone?`
+            : 'Delete saved query?'
+        }
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't delete the query"
+        onConfirm={startDelete}
+        onRetry={startDelete}
+        onClose={resetDeleteDialog}
+      />
     </div>
   )
 }

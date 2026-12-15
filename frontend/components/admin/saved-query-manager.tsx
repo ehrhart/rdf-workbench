@@ -19,6 +19,8 @@ import { formatDistanceToNow } from 'date-fns'
 import { GripVertical, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -125,6 +127,8 @@ export function SavedQueryManager() {
   })
   const [isSaving, setIsSaving] = useState(false)
   const [pending, setPending] = useState<string | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<SavedQueryItem | null>(null)
+  const deleteDialog = useAsyncAction()
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -204,27 +208,39 @@ export function SavedQueryManager() {
     }
   }
 
-  const deleteItem = async (item: SavedQueryItem) => {
-    const confirmed = window.confirm(
-      `Delete "${item.name}" for everyone? This cannot be undone.`
-    )
-    if (!confirmed) return
+  const openDeleteDialog = (item: SavedQueryItem) => {
+    setDeleteTarget(item)
+    deleteDialog.open()
+  }
 
-    setPending(item.id)
-    try {
-      await deleteSavedQueryClient(item.id)
-      setItems((current) =>
-        current.filter((candidate) => candidate.id !== item.id)
-      )
-      toast.success('Saved query deleted')
-    } catch (error) {
-      console.error('Failed to delete saved query', error)
-      const message =
-        error instanceof Error ? error.message : "Couldn't delete the query"
-      toast.error(message)
-    } finally {
-      setPending(null)
-    }
+  const resetDeleteDialog = () => {
+    setDeleteTarget(null)
+    deleteDialog.close()
+  }
+
+  const startDelete = () => {
+    const item = deleteTarget
+    if (!item) return
+    void deleteDialog.run(
+      async () => {
+        setPending(item.id)
+        try {
+          await deleteSavedQueryClient(item.id)
+          setItems((current) =>
+            current.filter((candidate) => candidate.id !== item.id)
+          )
+          toast.success('Saved query deleted')
+        } catch (error) {
+          console.error('Failed to delete saved query', error)
+          const message =
+            error instanceof Error ? error.message : "Couldn't delete the query"
+          toast.error(message)
+        } finally {
+          setPending(null)
+        }
+      },
+      { onSuccess: resetDeleteDialog }
+    )
   }
 
   const persistOrder = async (ordered: SavedQueryItem[]) => {
@@ -366,7 +382,7 @@ export function SavedQueryManager() {
                                 size="icon"
                                 className="h-8 w-8 text-destructive hover:text-destructive"
                                 disabled={pending !== null}
-                                onClick={() => deleteItem(item)}
+                                onClick={() => openDeleteDialog(item)}
                               >
                                 {pending === item.id ? (
                                   <Loader2 className="size-4 animate-spin" />
@@ -461,6 +477,23 @@ export function SavedQueryManager() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AsyncConfirmDialog
+        state={deleteDialog.state}
+        title={
+          deleteTarget
+            ? `Delete "${deleteTarget.name}" for everyone?`
+            : 'Delete saved query?'
+        }
+        description="This cannot be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't delete the query"
+        onConfirm={startDelete}
+        onRetry={startDelete}
+        onClose={resetDeleteDialog}
+      />
     </div>
   )
 }

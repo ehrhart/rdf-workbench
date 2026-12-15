@@ -64,17 +64,13 @@ export async function requirePrincipal(): Promise<PrincipalGuard> {
   return { principal: resolved.principal }
 }
 
-export type MaybeAnonymousGuard =
-  | { principal: Principal | null; response?: undefined }
-  | { principal?: undefined; response: NextResponse }
-
 /**
  * Like requirePrincipal, but resolves to a null principal for
  * unauthenticated callers when the anonymous-ask flag is on. Auth
  * adapter failures still answer 503: an outage is not the same as an
  * anonymous caller.
  */
-export async function requireAskPrincipal(): Promise<MaybeAnonymousGuard> {
+export async function requireAskPrincipal(): Promise<OptionalViewerGuard> {
   const resolved = await resolvePrincipal()
   if (resolved.response) return { response: resolved.response }
   // A flagged principal holds no session privileges on this surface:
@@ -119,10 +115,7 @@ export async function resolveOptionalViewer(): Promise<OptionalViewerGuard> {
   return { principal }
 }
 
-async function resolvePrincipal(): Promise<
-  | { principal: Principal | null; response?: undefined }
-  | { principal?: undefined; response: NextResponse }
-> {
+async function resolvePrincipal(): Promise<OptionalViewerGuard> {
   try {
     const principal = await (await getWorkbenchRuntime()).auth.getPrincipal()
     return { principal }

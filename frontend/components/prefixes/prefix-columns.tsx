@@ -20,6 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { copyToClipboard } from '@/lib/client/clipboard'
 
 const highlightText = (text: string, searchTerm: string) => {
   if (!searchTerm.trim()) return text
@@ -158,7 +159,7 @@ export const buildPrefixColumns = ({
           <DropdownMenuContent align="end">
             <DropdownMenuItem
               onClick={() => {
-                navigator.clipboard.writeText(`${entry.prefix}:`)
+                void copyToClipboard(`${entry.prefix}:`)
                 toast.success('Prefix copied')
               }}
             >
@@ -167,7 +168,7 @@ export const buildPrefixColumns = ({
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                navigator.clipboard.writeText(entry.namespace)
+                void copyToClipboard(entry.namespace)
                 toast.success('URI copied')
               }}
             >
@@ -176,7 +177,7 @@ export const buildPrefixColumns = ({
             </DropdownMenuItem>
             <DropdownMenuItem
               onClick={() => {
-                navigator.clipboard.writeText(
+                void copyToClipboard(
                   `PREFIX ${entry.prefix}: <${entry.namespace}>`
                 )
                 toast.success('SPARQL declaration copied')

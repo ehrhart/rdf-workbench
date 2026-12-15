@@ -13,6 +13,7 @@ import {
   TooltipContent,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import { executeQuery } from '@/lib/triplestore'
 import type { SparqlBindingValue } from '@/types'
 import {
@@ -116,7 +117,7 @@ export default function NodeInfoPanel({
                 variant="ghost"
                 size="icon"
                 onClick={() => {
-                  navigator.clipboard.writeText(node.id)
+                  void copyToClipboard(node.id)
                   toast.success('Node URI copied')
                 }}
               >

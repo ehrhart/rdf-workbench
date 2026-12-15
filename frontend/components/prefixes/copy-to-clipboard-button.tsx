@@ -3,6 +3,7 @@
 import { CheckIcon, CopyIcon } from 'lucide-react'
 import { type ComponentProps, type JSX, useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip'
 
@@ -39,7 +40,7 @@ export function CopyToClipboardButton({
     event.preventDefault()
     try {
       const text = typeof textToCopy === 'function' ? textToCopy() : textToCopy
-      await navigator.clipboard.writeText(text)
+      await copyToClipboard(text)
       toast.success(successMessage)
       setIsCopied(true)
     } catch (err) {

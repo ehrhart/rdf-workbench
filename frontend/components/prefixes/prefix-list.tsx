@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table'
+import { copyToClipboard } from '@/lib/client/clipboard'
 
 interface PrefixListProps {
   prefixes: Record<string, string>
@@ -114,9 +115,7 @@ export function PrefixList({ prefixes }: PrefixListProps) {
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem
                           onClick={() => {
-                            navigator.clipboard.writeText(
-                              `PREFIX ${prefix}: <${uri}>`
-                            )
+                            void copyToClipboard(`PREFIX ${prefix}: <${uri}>`)
                             toast.success('SPARQL declaration copied')
                           }}
                         >

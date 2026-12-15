@@ -74,8 +74,7 @@ const isSafeInternalRedirect = (
 
 /**
  * Accepts only same-origin relative paths ("/x", never "//x" or an
- * absolute URL); anything else collapses to the overview page. Consumed
- * by the login action and the change-password flow.
+ * absolute URL); anything else collapses to the overview page.
  */
 export function safeInternalRedirect(value: string | null | undefined): string {
   return isSafeInternalRedirect(value) ? value : '/overview'

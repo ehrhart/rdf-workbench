@@ -13,6 +13,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { copyToClipboard } from '@/lib/client/clipboard'
 
 export interface PasswordReveal {
   username: string
@@ -38,7 +39,7 @@ export function TemporaryPasswordDialog({
   const [copied, setCopied] = useState(false)
 
   async function copy() {
-    await navigator.clipboard.writeText(reveal.password)
+    await copyToClipboard(reveal.password)
     setCopied(true)
     toast('Password copied')
   }

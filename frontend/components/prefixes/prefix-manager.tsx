@@ -22,6 +22,8 @@ import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import * as z from 'zod'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import { buildPrefixColumns } from '@/components/prefixes/prefix-columns'
 import {
   type OverwriteDialogState,
@@ -134,6 +136,11 @@ export function PrefixManager({
   const [overwriteState, setOverwriteState] =
     useState<OverwriteDialogState | null>(null)
   const [isOverwriteSubmitting, setIsOverwriteSubmitting] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<{
+    ids: string[]
+    bulk: boolean
+  } | null>(null)
+  const deleteDialog = useAsyncAction()
 
   const reloadPrefixes = async () => {
     try {
@@ -347,69 +354,65 @@ export function PrefixManager({
     setEditDialogOpen(true)
   }
 
-  const handleDelete = async (id: string) => {
-    if (
-      !confirm(
-        `Delete prefix ${id}? It will no longer be available in queries.`
-      )
-    ) {
-      return
-    }
-
-    try {
-      await deletePrefix(id)
-      setPrefixes((prev) => {
-        const newPrefixes = { ...prev }
-        delete newPrefixes[id]
-        return newPrefixes
-      })
-      toast.success('Prefix deleted')
-    } catch (error) {
-      console.error('Failed to delete prefix:', error)
-      toast.error("Couldn't delete the prefix.")
-    }
+  const openDeleteDialog = (ids: string[], bulk: boolean) => {
+    if (ids.length === 0) return
+    setDeleteTarget({ ids, bulk })
+    deleteDialog.open()
   }
 
-  const handleDeleteSelected = async () => {
+  const resetDeleteDialog = () => {
+    setDeleteTarget(null)
+    deleteDialog.close()
+  }
+
+  const startDelete = () => {
+    const target = deleteTarget
+    if (!target || target.ids.length === 0) return
+    void deleteDialog.run(
+      async () => {
+        try {
+          for (const prefix of target.ids) {
+            await deletePrefix(prefix)
+          }
+
+          setPrefixes((prev) => {
+            const newPrefixes = { ...prev }
+            target.ids.forEach((prefix) => {
+              delete newPrefixes[prefix]
+            })
+            return newPrefixes
+          })
+
+          if (target.bulk) {
+            setRowSelection({})
+            toast.success(`Deleted ${target.ids.length} prefixes`)
+          } else {
+            toast.success('Prefix deleted')
+          }
+        } catch (error) {
+          console.error('Failed to delete prefixes:', error)
+          toast.error(
+            target.bulk
+              ? "Couldn't delete all of the selected prefixes."
+              : "Couldn't delete the prefix."
+          )
+        }
+      },
+      { onSuccess: resetDeleteDialog }
+    )
+  }
+
+  const openDeleteSelected = () => {
     const selectedRows = table.getFilteredSelectedRowModel().rows
     const selectedPrefixes = selectedRows.map((row) => row.original.prefix)
-
-    if (selectedPrefixes.length === 0) return
-
-    if (
-      !confirm(
-        `Delete ${selectedPrefixes.length} prefixes? They will no longer be available in queries.`
-      )
-    ) {
-      return
-    }
-
-    try {
-      for (const prefix of selectedPrefixes) {
-        await deletePrefix(prefix)
-      }
-
-      setPrefixes((prev) => {
-        const newPrefixes = { ...prev }
-        selectedPrefixes.forEach((prefix) => {
-          delete newPrefixes[prefix]
-        })
-        return newPrefixes
-      })
-      setRowSelection({})
-
-      toast.success(`Deleted ${selectedPrefixes.length} prefixes`)
-    } catch (error) {
-      console.error('Failed to delete selected prefixes:', error)
-      toast.error("Couldn't delete all of the selected prefixes.")
-    }
+    openDeleteDialog(selectedPrefixes, true)
   }
 
   const columns = buildPrefixColumns({
     canManage,
     globalFilter,
     handleEdit,
-    handleDelete
+    handleDelete: (id: string) => openDeleteDialog([id], false)
   })
 
   const table = useReactTable<PrefixEntry>({
@@ -595,7 +598,7 @@ export function PrefixManager({
         <SelectionBar
           table={table}
           setRowSelection={setRowSelection}
-          handleDeleteSelected={handleDeleteSelected}
+          handleDeleteSelected={openDeleteSelected}
         />
       )}
 
@@ -663,6 +666,29 @@ export function PrefixManager({
         isOverwriteSubmitting={isOverwriteSubmitting}
         handleOverwriteCancel={handleOverwriteCancel}
         handleOverwriteConfirm={handleOverwriteConfirm}
+      />
+
+      <AsyncConfirmDialog
+        state={deleteDialog.state}
+        title={
+          deleteTarget
+            ? deleteTarget.bulk
+              ? `Delete ${deleteTarget.ids.length} prefixes?`
+              : `Delete prefix ${deleteTarget.ids[0]}?`
+            : 'Delete prefixes?'
+        }
+        description={
+          deleteTarget?.bulk
+            ? 'They will no longer be available in queries.'
+            : 'It will no longer be available in queries.'
+        }
+        confirmLabel="Delete"
+        busyLabel="Deleting…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't delete the prefixes"
+        onConfirm={startDelete}
+        onRetry={startDelete}
+        onClose={resetDeleteDialog}
       />
     </div>
   )

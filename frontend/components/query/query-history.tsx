@@ -5,6 +5,8 @@ import { format, formatDistanceToNow } from 'date-fns'
 import { Copy, Play, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import type { QueryHistoryService } from '@/lib/client/query-history'
 import { queryHistoryService } from '@/lib/client/query-history'
 import { formatDuration } from '@/lib/utils'
@@ -120,17 +123,25 @@ export function QueryHistory({
     }
   }, [expandedId, filteredHistory])
 
+  const clearDialog = useAsyncAction()
+
   const handleClearAll = useCallback(() => {
     if (!history.length) {
       return
     }
+    clearDialog.open()
+  }, [history.length, clearDialog])
 
-    if (confirm('Clear all query history? This cannot be undone.')) {
-      service.clear()
-      setExpandedId(null)
-      toast.success('Query history cleared')
-    }
-  }, [history.length, service])
+  const startClearAll = useCallback(() => {
+    void clearDialog.run(
+      async () => {
+        service.clear()
+        setExpandedId(null)
+        toast.success('Query history cleared')
+      },
+      { onSuccess: () => clearDialog.close() }
+    )
+  }, [clearDialog, service])
 
   const handleDelete = useCallback(
     (id: string) => {
@@ -147,11 +158,7 @@ export function QueryHistory({
 
   const handleCopy = useCallback(async (query: string) => {
     try {
-      if (typeof navigator === 'undefined' || !navigator.clipboard) {
-        throw new Error('Clipboard API unavailable')
-      }
-
-      await navigator.clipboard.writeText(query)
+      await copyToClipboard(query)
       toast.success('Query copied to clipboard')
     } catch (error) {
       console.error('Failed to copy query:', error)
@@ -350,6 +357,19 @@ export function QueryHistory({
           </div>
         )}
       </CardContent>
+
+      <AsyncConfirmDialog
+        state={clearDialog.state}
+        title="Clear all query history?"
+        description="This cannot be undone."
+        confirmLabel="Clear history"
+        busyLabel="Clearing…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't clear the history"
+        onConfirm={startClearAll}
+        onRetry={startClearAll}
+        onClose={clearDialog.close}
+      />
     </Card>
   )
 }

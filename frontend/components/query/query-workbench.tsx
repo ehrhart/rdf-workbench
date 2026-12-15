@@ -9,7 +9,9 @@ import {
   useState
 } from 'react'
 import { toast } from 'sonner'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import type {
   CopyRequestDescriptor,
   CopySnippetAction
@@ -166,7 +168,10 @@ export function QueryWorkbench<TResults>({
     saveTabName,
     cancelEditingTabName,
     addTab,
-    closeTab,
+    requestCloseTab,
+    pendingCloseTab,
+    confirmPendingClose,
+    cancelPendingClose,
     closeOtherTabs,
     duplicateTab,
     undoCloseTab,
@@ -176,7 +181,6 @@ export function QueryWorkbench<TResults>({
   } = useQueryTabs({
     storageNamespace,
     defaultQuery,
-    queryNoun,
     urlQuery,
     savedQueryId
   })
@@ -273,7 +277,7 @@ export function QueryWorkbench<TResults>({
         query: activeTab.query
       })
       try {
-        await navigator.clipboard.writeText(text)
+        await copyToClipboard(text)
         toast.success('Copied to clipboard')
         setIsCopied(true)
         setTimeout(() => setIsCopied(false), 2000)
@@ -349,7 +353,7 @@ export function QueryWorkbench<TResults>({
     onExecuteQuery: handleExecuteQuery,
     onTabChange: handleTabChange,
     onAddTab: addTab,
-    onCloseTab: closeTab
+    onCloseTab: requestCloseTab
   })
 
   return (
@@ -389,7 +393,7 @@ export function QueryWorkbench<TResults>({
             onSaveTabName={saveTabName}
             onCancelEditingTabName={cancelEditingTabName}
             onTabChange={handleTabChange}
-            onCloseTab={closeTab}
+            onCloseTab={requestCloseTab}
             onCloseOtherTabs={closeOtherTabs}
             onDuplicateTab={duplicateTab}
             onUndoCloseTab={undoCloseTab}
@@ -471,6 +475,24 @@ export function QueryWorkbench<TResults>({
           </div>
         ) : null}
       </div>
+
+      <AsyncConfirmDialog
+        state={{
+          open: pendingCloseTab !== null,
+          status: 'confirm'
+        }}
+        title={
+          pendingCloseTab ? `Close "${pendingCloseTab.name}"?` : 'Close tab?'
+        }
+        description={`This tab has an unsaved ${queryNoun}.`}
+        confirmLabel="Close tab"
+        busyLabel="Closing…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't close the tab"
+        onConfirm={confirmPendingClose}
+        onRetry={confirmPendingClose}
+        onClose={cancelPendingClose}
+      />
     </div>
   )
 }

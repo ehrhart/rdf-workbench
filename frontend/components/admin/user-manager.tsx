@@ -14,6 +14,8 @@ import {
   type PasswordReveal,
   TemporaryPasswordDialog
 } from '@/components/admin/temporary-password-dialog'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -51,6 +53,8 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
   const [temporaryPassword, setTemporaryPassword] = useState(false)
   const [createRole, setCreateRole] = useState<'user' | 'admin'>('user')
   const [reveal, setReveal] = useState<PasswordReveal | null>(null)
+  const [resetTarget, setResetTarget] = useState<LocalUser | null>(null)
+  const resetDialog = useAsyncAction()
 
   async function createUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -99,17 +103,33 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
     router.refresh()
   }
 
-  async function resetPassword(user: LocalUser) {
-    const confirmed = window.confirm(
-      `Reset ${user.username}'s password? Their active sessions end, and they set a new password at the next sign-in.`
+  function openResetPassword(user: LocalUser) {
+    setResetTarget(user)
+    resetDialog.open()
+  }
+
+  function resetResetDialog() {
+    setResetTarget(null)
+    resetDialog.close()
+  }
+
+  function startResetPassword() {
+    const user = resetTarget
+    if (!user) return
+    void resetDialog.run(
+      async () => {
+        setPending(user.id)
+        const result = await resetUserPasswordAction(user.id)
+        setPending(null)
+        if (!result.ok) {
+          toast.error(result.message)
+          return
+        }
+        setReveal({ username: user.username, password: result.oneTimePassword })
+        router.refresh()
+      },
+      { onSuccess: resetResetDialog }
     )
-    if (!confirmed) return
-    setPending(user.id)
-    const result = await resetUserPasswordAction(user.id)
-    setPending(null)
-    if (!result.ok) return toast.error(result.message)
-    setReveal({ username: user.username, password: result.oneTimePassword })
-    router.refresh()
   }
 
   return (
@@ -245,7 +265,7 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
                                   router.push(
                                     `${PASSWORD_CHANGE_PATH}?redirect=${encodeURIComponent(pathname)}`
                                   )
-                              : () => resetPassword(user)
+                              : () => openResetPassword(user)
                           }
                         >
                           {user.id === currentUserId
@@ -281,6 +301,23 @@ export function UserManager({ users, currentUserId }: UserManagerProps) {
           onDismiss={() => setReveal(null)}
         />
       )}
+
+      <AsyncConfirmDialog
+        state={resetDialog.state}
+        title={
+          resetTarget
+            ? `Reset ${resetTarget.username}'s password?`
+            : 'Reset password?'
+        }
+        description="Their active sessions end, and they set a new password at the next sign-in."
+        confirmLabel="Reset password"
+        busyLabel="Resetting…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't reset the password"
+        onConfirm={startResetPassword}
+        onRetry={startResetPassword}
+        onClose={resetResetDialog}
+      />
     </div>
   )
 }

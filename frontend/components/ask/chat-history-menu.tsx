@@ -5,6 +5,8 @@ import { startOfDay, subDays } from 'date-fns'
 import { ChevronDownIcon, PencilIcon, PlusIcon, TrashIcon } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useChatSession } from '@/components/ask/chat-session'
+import { AsyncConfirmDialog } from '@/components/graphs/async-confirm-dialog'
+import { useAsyncAction } from '@/components/graphs/use-async-action'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -144,13 +146,7 @@ function ConversationRow({
           variant="ghost"
           size="icon-xs"
           aria-label={`Delete ${label}`}
-          onClick={() => {
-            if (
-              window.confirm("Delete this conversation? This can't be undone.")
-            ) {
-              onDelete(conversation.id)
-            }
-          }}
+          onClick={() => onDelete(conversation.id)}
         >
           <TrashIcon />
         </Button>
@@ -178,6 +174,8 @@ export function ChatHistoryMenu() {
   // handler can revert the rename instead of closing the whole popover.
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null)
+  const deleteDialog = useAsyncAction()
   const searchRef = useRef<HTMLInputElement>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -244,122 +242,154 @@ export function ChatHistoryMenu() {
     setOpen(false)
   }
 
+  const openDeleteDialog = (id: string) => {
+    setDeleteTargetId(id)
+    setOpen(false)
+    deleteDialog.open()
+  }
+
+  const resetDeleteDialog = () => {
+    setDeleteTargetId(null)
+    deleteDialog.close()
+  }
+
+  const startDelete = () => {
+    const id = deleteTargetId
+    if (!id) return
+    void deleteDialog.run(async () => deleteConversation(id), {
+      onSuccess: resetDeleteDialog
+    })
+  }
+
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          aria-label="Switch chat"
-          className="h-8 max-w-[min(20rem,50vw)] gap-1.5 rounded-md px-2.5"
-        >
-          <span className="min-w-0 truncate text-sm font-medium">
-            {headerLabel}
-          </span>
-          <ChevronDownIcon
-            className="size-3.5 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        align="start"
-        collisionPadding={8}
-        className="w-[22rem] overflow-hidden p-0"
-        onOpenAutoFocus={(event) => {
-          event.preventDefault()
-          searchRef.current?.focus()
-        }}
-        onEscapeKeyDown={(event) => {
-          if (renamingId) {
-            event.preventDefault()
-            setRenamingId(null)
-            setRenameDraft('')
-          }
-        }}
-      >
-        <div className="flex max-h-[min(30rem,70vh)] flex-col">
-          <Input
-            ref={searchRef}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search chat history"
-            aria-label="Search chat history"
-            className="h-10 shrink-0 rounded-none border-0 border-b text-sm focus-visible:ring-0"
-          />
-          <button
+    <>
+      <Popover open={open} onOpenChange={handleOpenChange}>
+        <PopoverTrigger asChild>
+          <Button
             type="button"
-            onClick={() => {
-              newChat()
-              setOpen(false)
-            }}
-            className="flex h-9 shrink-0 items-center gap-2 px-2.5 text-sm hover:bg-accent"
+            variant="ghost"
+            aria-label="Switch chat"
+            className="h-8 max-w-[min(20rem,50vw)] gap-1.5 rounded-md px-2.5"
           >
-            <PlusIcon
-              className="size-4 text-muted-foreground"
+            <span className="min-w-0 truncate text-sm font-medium">
+              {headerLabel}
+            </span>
+            <ChevronDownIcon
+              className="size-3.5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />
-            New chat
-          </button>
-          <div
-            ref={attachList}
-            className={cn(
-              'min-h-0 flex-1 overflow-y-auto',
-              listOverflows &&
-                '[-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%_-_20px),transparent)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_20px),transparent)]'
-            )}
-          >
-            <div ref={contentRef}>
-              {conversationsLoading && conversations.length === 0 ? (
-                <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                  Loading conversations…
-                </p>
-              ) : buckets.length === 0 ? (
-                <p className="px-2 py-1.5 text-xs text-muted-foreground">
-                  {query
-                    ? 'No conversations match your search.'
-                    : 'No conversations yet.'}
-                </p>
-              ) : (
-                buckets.map((bucket, index) => (
-                  <section key={bucket.label}>
-                    <h3
-                      className={cn(
-                        'px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground',
-                        index === 0 && 'pt-1'
-                      )}
-                    >
-                      {bucket.label}
-                    </h3>
-                    <div className="space-y-0.5 pb-1">
-                      {bucket.items.map((conversation) => (
-                        <ConversationRow
-                          key={conversation.id}
-                          conversation={conversation}
-                          active={conversation.id === conversationId}
-                          renaming={conversation.id === renamingId}
-                          draft={renameDraft}
-                          onDraftChange={setRenameDraft}
-                          onStartRename={() => {
-                            setRenameDraft(conversation.title)
-                            setRenamingId(conversation.id)
-                          }}
-                          onCommitRename={commitRename}
-                          onOpen={openFromMenu}
-                          onDelete={(id) => {
-                            void deleteConversation(id)
-                          }}
-                        />
-                      ))}
-                    </div>
-                  </section>
-                ))
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          side="bottom"
+          align="start"
+          collisionPadding={8}
+          className="w-[22rem] overflow-hidden p-0"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault()
+            searchRef.current?.focus()
+          }}
+          onEscapeKeyDown={(event) => {
+            if (renamingId) {
+              event.preventDefault()
+              setRenamingId(null)
+              setRenameDraft('')
+            }
+          }}
+        >
+          <div className="flex max-h-[min(30rem,70vh)] flex-col">
+            <Input
+              ref={searchRef}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search chat history"
+              aria-label="Search chat history"
+              className="h-10 shrink-0 rounded-none border-0 border-b text-sm focus-visible:ring-0"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                newChat()
+                setOpen(false)
+              }}
+              className="flex h-9 shrink-0 items-center gap-2 px-2.5 text-sm hover:bg-accent"
+            >
+              <PlusIcon
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
+              />
+              New chat
+            </button>
+            <div
+              ref={attachList}
+              className={cn(
+                'min-h-0 flex-1 overflow-y-auto',
+                listOverflows &&
+                  '[-webkit-mask-image:linear-gradient(to_bottom,black_calc(100%_-_20px),transparent)] [mask-image:linear-gradient(to_bottom,black_calc(100%_-_20px),transparent)]'
               )}
+            >
+              <div ref={contentRef}>
+                {conversationsLoading && conversations.length === 0 ? (
+                  <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                    Loading conversations…
+                  </p>
+                ) : buckets.length === 0 ? (
+                  <p className="px-2 py-1.5 text-xs text-muted-foreground">
+                    {query
+                      ? 'No conversations match your search.'
+                      : 'No conversations yet.'}
+                  </p>
+                ) : (
+                  buckets.map((bucket, index) => (
+                    <section key={bucket.label}>
+                      <h3
+                        className={cn(
+                          'px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground',
+                          index === 0 && 'pt-1'
+                        )}
+                      >
+                        {bucket.label}
+                      </h3>
+                      <div className="space-y-0.5 pb-1">
+                        {bucket.items.map((conversation) => (
+                          <ConversationRow
+                            key={conversation.id}
+                            conversation={conversation}
+                            active={conversation.id === conversationId}
+                            renaming={conversation.id === renamingId}
+                            draft={renameDraft}
+                            onDraftChange={setRenameDraft}
+                            onStartRename={() => {
+                              setRenameDraft(conversation.title)
+                              setRenamingId(conversation.id)
+                            }}
+                            onCommitRename={commitRename}
+                            onOpen={openFromMenu}
+                            onDelete={openDeleteDialog}
+                          />
+                        ))}
+                      </div>
+                    </section>
+                  ))
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </PopoverContent>
+      </Popover>
+
+      <AsyncConfirmDialog
+        state={deleteDialog.state}
+        title="Delete this conversation?"
+        description="This can't be undone."
+        confirmLabel="Delete"
+        busyLabel="Deleting…"
+        confirmVariant="destructive"
+        errorTitle="Couldn't delete the conversation"
+        onConfirm={startDelete}
+        onRetry={startDelete}
+        onClose={resetDeleteDialog}
+      />
+    </>
   )
 }

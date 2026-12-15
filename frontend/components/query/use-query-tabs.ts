@@ -19,7 +19,6 @@ export interface QueryTab {
 export interface UseQueryTabsOptions {
   storageNamespace: string
   defaultQuery: string
-  queryNoun: string
   urlQuery: string | null
   savedQueryId: string | null
 }
@@ -32,7 +31,6 @@ export interface UseQueryTabsOptions {
 export function useQueryTabs({
   storageNamespace,
   defaultQuery,
-  queryNoun,
   urlQuery,
   savedQueryId
 }: UseQueryTabsOptions) {
@@ -76,13 +74,6 @@ export function useQueryTabs({
       const tabToClose = tabs.find((tab) => tab.id === tabId)
       if (!tabToClose) return
 
-      if (tabToClose.query.trim() !== '') {
-        const confirmClose = window.confirm(
-          `Close "${tabToClose.name}"? This tab has an unsaved ${queryNoun}.`
-        )
-        if (!confirmClose) return
-      }
-
       const newTabs = tabs.filter((tab) => tab.id !== tabId)
 
       if (newTabs.length === 0) {
@@ -104,8 +95,41 @@ export function useQueryTabs({
       setTabs(newTabs)
       setActiveTabId(nextActiveId)
     },
-    [tabs, activeTabId, closedTabs, createTab, defaultQuery, queryNoun]
+    [tabs, activeTabId, closedTabs, createTab, defaultQuery]
   )
+
+  const [pendingCloseTabId, setPendingCloseTabId] = useState<string | null>(
+    null
+  )
+
+  const requestCloseTab = useCallback(
+    (tabId: string) => {
+      const tabToClose = tabs.find((tab) => tab.id === tabId)
+      if (!tabToClose) return
+
+      if (tabToClose.query.trim() !== '') {
+        setPendingCloseTabId(tabId)
+        return
+      }
+
+      closeTab(tabId)
+    },
+    [tabs, closeTab]
+  )
+
+  const confirmPendingClose = useCallback(() => {
+    if (!pendingCloseTabId) return
+    const tabId = pendingCloseTabId
+    setPendingCloseTabId(null)
+    closeTab(tabId)
+  }, [pendingCloseTabId, closeTab])
+
+  const cancelPendingClose = useCallback(() => {
+    setPendingCloseTabId(null)
+  }, [])
+
+  const pendingCloseTab =
+    tabs.find((tab) => tab.id === pendingCloseTabId) ?? null
 
   const closeOtherTabs = useCallback(
     (tabId: string) => {
@@ -288,6 +312,10 @@ export function useQueryTabs({
     createTab,
     addTab,
     closeTab,
+    requestCloseTab,
+    pendingCloseTab,
+    confirmPendingClose,
+    cancelPendingClose,
     closeOtherTabs,
     duplicateTab,
     undoCloseTab,

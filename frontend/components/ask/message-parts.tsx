@@ -49,6 +49,7 @@ import type {
   AskMessageMetadata,
   QuerySuccessOutput
 } from '@/lib/ai/ask-contract'
+import { copyToClipboard } from '@/lib/client/clipboard'
 import { buildCsv } from '@/lib/sparql/serialize'
 
 const RESULT_ROW_PREVIEW_COUNT = 8
@@ -113,7 +114,7 @@ function ResultTable({ output }: { output: QuerySuccessOutput }) {
 
   const copyCsv = async () => {
     try {
-      await navigator.clipboard.writeText(buildCsv(variables, allRows))
+      await copyToClipboard(buildCsv(variables, allRows))
       toast.success('Copied as CSV')
     } catch {
       toast.error("Couldn't copy the results. Try again.")
@@ -218,7 +219,7 @@ function QueryBlock({
   const [saved, setSaved] = useState(false)
 
   const copy = async () => {
-    await navigator.clipboard.writeText(query)
+    await copyToClipboard(query)
     toast.success('Query copied')
   }
 
@@ -289,7 +290,7 @@ function CopyButton({ text }: { text: string }) {
       size="icon-xs"
       onClick={async () => {
         try {
-          await navigator.clipboard.writeText(text)
+          await copyToClipboard(text)
           setCopied(true)
           setTimeout(() => setCopied(false), 1500)
         } catch {
