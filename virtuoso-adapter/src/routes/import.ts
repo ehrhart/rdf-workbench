@@ -202,7 +202,7 @@ export async function getJobStatus(req: Request, res: Response): Promise<void> {
   }
 }
 
-export async function getAllJobs(req: Request, res: Response): Promise<void> {
+export async function getAllJobs(_req: Request, res: Response): Promise<void> {
   try {
     const jobs = await getAllBulkLoadJobs()
     res.json({ jobs })

@@ -1,5 +1,5 @@
-import type { NextFunction, Request, Response } from 'express'
 import crypto from 'node:crypto'
+import type { NextFunction, Request, Response } from 'express'
 import { config } from '../config'
 import type { ErrorResponse } from '../types'
 

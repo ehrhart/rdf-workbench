@@ -1,5 +1,4 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { initPool } from './database'
 import {
   cancelBulkLoadJob,
   getAllBulkLoadJobs,
@@ -8,6 +7,7 @@ import {
   registerBulkLoadJob,
   startBulkLoad
 } from './bulk-load'
+import { initPool } from './database'
 
 vi.mock('./config', () => ({
   IMPORTS_PATH: '/imports',
@@ -47,9 +47,7 @@ interface FakeConnection {
   close: ReturnType<typeof vi.fn>
 }
 
-function respond(
-  responder: (sql: string) => Promise<unknown>
-): FakeConnection {
+function respond(responder: (sql: string) => Promise<unknown>): FakeConnection {
   const connection: FakeConnection = {
     query: vi.fn((sql: string) => responder(sql)),
     close: vi.fn(() => Promise.resolve())
@@ -108,11 +106,11 @@ describe('registerBulkLoadJob', () => {
     expect(jobId).toBe('data.ttl|urn:g')
     expect(connection.query).toHaveBeenCalledTimes(2)
     const [select, ldDir] = connection.query.mock.calls as string[][]
-    expect(select[0]).toContain('SELECT ll_file, ll_graph FROM DB.DBA.LOAD_LIST')
-    expect(select[0]).toContain(`ll_file LIKE '%/data.ttl'`)
-    expect(ldDir[0]).toBe(
-      `ld_dir('${IMPORTS_PATH}', 'data.ttl', 'urn:g')`
+    expect(select[0]).toContain(
+      'SELECT ll_file, ll_graph FROM DB.DBA.LOAD_LIST'
     )
+    expect(select[0]).toContain(`ll_file LIKE '%/data.ttl'`)
+    expect(ldDir[0]).toBe(`ld_dir('${IMPORTS_PATH}', 'data.ttl', 'urn:g')`)
     expect(connection.close).toHaveBeenCalledTimes(1)
   })
 
@@ -145,9 +143,9 @@ describe('registerBulkLoadJob', () => {
   it('closes the connection when a query throws', async () => {
     const connection = respond(() => Promise.reject(new Error('odbc down')))
 
-    await expect(
-      registerBulkLoadJob('data.ttl', 'urn:g')
-    ).rejects.toThrow('odbc down')
+    await expect(registerBulkLoadJob('data.ttl', 'urn:g')).rejects.toThrow(
+      'odbc down'
+    )
     expect(connection.close).toHaveBeenCalledTimes(1)
   })
 })
@@ -156,9 +154,9 @@ describe('getBulkLoadJobStatus', () => {
   it('never touches the connection for a job id without a pipe', async () => {
     const connection = respond(() => Promise.resolve([]))
 
-    await expect(
-      getBulkLoadJobStatus('no-pipe-here')
-    ).rejects.toThrow('Invalid job ID')
+    await expect(getBulkLoadJobStatus('no-pipe-here')).rejects.toThrow(
+      'Invalid job ID'
+    )
     expect(odbcMock.connect).not.toHaveBeenCalled()
     expect(connection.query).not.toHaveBeenCalled()
   })
@@ -206,18 +204,18 @@ describe('getBulkLoadJobStatus', () => {
   it('closes the connection, then reports an unknown job id as an error', async () => {
     const connection = respond(() => Promise.resolve([]))
 
-    await expect(
-      getBulkLoadJobStatus('ghost.ttl|urn:g')
-    ).rejects.toThrow('No bulk load job found with ID ghost.ttl|urn:g')
+    await expect(getBulkLoadJobStatus('ghost.ttl|urn:g')).rejects.toThrow(
+      'No bulk load job found with ID ghost.ttl|urn:g'
+    )
     expect(connection.close).toHaveBeenCalledTimes(1)
   })
 
   it('closes the connection when the status query throws', async () => {
     const connection = respond(() => Promise.reject(new Error('odbc down')))
 
-    await expect(
-      getBulkLoadJobStatus('data.ttl|urn:g')
-    ).rejects.toThrow('odbc down')
+    await expect(getBulkLoadJobStatus('data.ttl|urn:g')).rejects.toThrow(
+      'odbc down'
+    )
     expect(connection.close).toHaveBeenCalledTimes(1)
   })
 })
@@ -287,33 +285,31 @@ describe('cancelBulkLoadJob', () => {
   it('closes the connection, then reports an unknown job id', async () => {
     const connection = respond(() => Promise.resolve([]))
 
-    await expect(
-      cancelBulkLoadJob('ghost.ttl|urn:g')
-    ).rejects.toThrow('No bulk load job found with ID ghost.ttl|urn:g')
+    await expect(cancelBulkLoadJob('ghost.ttl|urn:g')).rejects.toThrow(
+      'No bulk load job found with ID ghost.ttl|urn:g'
+    )
     expect(connection.close).toHaveBeenCalledTimes(1)
   })
 
   it('refuses to cancel a completed job and never deletes it', async () => {
-    const connection = respond(() =>
-      Promise.resolve([row({ ll_state: 2 })])
-    )
+    const connection = respond(() => Promise.resolve([row({ ll_state: 2 })]))
 
-    await expect(
-      cancelBulkLoadJob('data.ttl|urn:g')
-    ).rejects.toThrow('Job is already in completed state')
+    await expect(cancelBulkLoadJob('data.ttl|urn:g')).rejects.toThrow(
+      'Job is already in completed state'
+    )
     expect(connection.close).toHaveBeenCalledTimes(1)
     const calls = connection.query.mock.calls as string[][]
     expect(calls).toHaveLength(1)
   })
 
   it('refuses to cancel a failed job', async () => {
-    const connection = respond(() =>
+    respond(() =>
       Promise.resolve([row({ ll_state: 2, ll_error: 'disk full' })])
     )
 
-    await expect(
-      cancelBulkLoadJob('data.ttl|urn:g')
-    ).rejects.toThrow('Job is already in failed state')
+    await expect(cancelBulkLoadJob('data.ttl|urn:g')).rejects.toThrow(
+      'Job is already in failed state'
+    )
   })
 
   it('removes a queued job from LOAD_LIST without stopping the loader', async () => {

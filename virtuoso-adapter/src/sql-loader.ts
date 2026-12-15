@@ -1,6 +1,6 @@
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
-import { withConnection } from './database'
+import { type OdbcDriverError, withConnection } from './database'
 import { logger } from './logger'
 
 const SQL_DIR = path.resolve(process.cwd(), 'sql')
@@ -43,7 +43,7 @@ export async function loadSqlScripts(): Promise<void> {
       try {
         await connection.query(script.content)
       } catch (error) {
-        const err = error as any
+        const err = error as OdbcDriverError
         logger.error('Failed to execute SQL script', {
           filename: script.filename,
           error: err.message,

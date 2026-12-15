@@ -7,10 +7,7 @@ import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
 import type { Request, Response } from 'express'
-import {
-  resolveSharedPath,
-  SHARED_ROOT
-} from '../file-operations'
+import { resolveSharedPath, SHARED_ROOT } from '../file-operations'
 import { RouteError } from '../logger'
 import type { ErrorResponse } from '../types'
 

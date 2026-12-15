@@ -1,10 +1,7 @@
 import * as odbc from 'odbc'
 import { config } from './config'
 import { logger } from './logger'
-import type {
-  QueryResponse,
-  StatementExecutionResult
-} from './types'
+import type { QueryResponse, StatementExecutionResult } from './types'
 
 interface QueryResult {
   rows: Record<string, unknown>[]
@@ -71,7 +68,7 @@ interface NormalizedOdbcError {
   code?: string
 }
 
-type OdbcDriverError = Error & {
+export type OdbcDriverError = Error & {
   odbcErrors?: Array<{
     message?: string
     state?: string
