@@ -15,6 +15,7 @@ import type {
 import { computeFeatures } from '@/lib/runtime/features'
 import { savedQueryRepository } from '@/lib/saved-queries'
 import type { EndpointStats, NamedGraph } from '@/types'
+import { createVirtuosoGraphMutations } from './graph-mutations'
 import {
   addPrefix,
   deletePrefix,
@@ -113,6 +114,7 @@ export const virtuosoRuntime: WorkbenchRuntime = {
   navigation,
   queryMonitor: registryQueryMonitor,
   textSearch: { getResourceSuggestions },
+  graphMutations: createVirtuosoGraphMutations(),
   async getEndpointOverview() {
     const config = getProviderConfig('virtuoso')
     const [stats, adapter] = await Promise.all([
