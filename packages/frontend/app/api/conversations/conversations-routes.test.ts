@@ -24,14 +24,6 @@ import * as conversationIdRoute from './[id]/route'
 import * as shareRoute from './[id]/share/route'
 import * as conversationsRoute from './route'
 
-/**
- * Characterization tests for the conversation persistence API. They run
- * against a real SQLite database in a temp directory (never the repo's
- * data/ directory) so the actual migration schema and store behavior are
- * exercised. They pin the behavior this API has TODAY, including copy and
- * status codes an upcoming phase may deliberately change.
- */
-
 const tempDir = mkdtempSync(join(tmpdir(), 'conversations-test-'))
 process.env.TRIPLESTORE_PROVIDER = 'generic'
 process.env.SPARQL_ENDPOINT = 'http://sparql.test:8830/sparql'
@@ -158,8 +150,6 @@ describe('POST /api/conversations (create)', () => {
   })
 
   it('silently replaces a malformed client id with a generated UUID', async () => {
-    // Pinned current behavior: the requested id is dropped without any
-    // error when it is not a UUID.
     const conversation = await conversationOf(
       await postConversation({ id: 'not-a-uuid' })
     )
@@ -236,8 +226,6 @@ describe('POST /api/conversations (create)', () => {
   })
 
   it('rate-limits anonymous creation after 10 requests per minute', async () => {
-    // Pinned current wiring: the limit applies only to the anonymous
-    // owner, keyed by the first x-forwarded-for address.
     vi.mocked(requireConversationOwner).mockResolvedValue({
       ownerId: 'anonymous'
     })
@@ -318,8 +306,6 @@ describe('GET /api/conversations/[id]', () => {
   })
 
   it('answers 404 for another owner conversation', async () => {
-    // Creation goes through the owner guard, so switch that one to make
-    // the conversation belong to user-2.
     vi.mocked(requireConversationOwner).mockResolvedValue({
       ownerId: 'user-2'
     })
@@ -619,6 +605,49 @@ async function putShare(
   )
 }
 
+describe('GET /api/conversations/[id]/share (share status)', () => {
+  it('answers 200 with an explicit unshared flag for an own unshared conversation', async () => {
+    const created = await conversationOf(await postConversation({}))
+
+    const read = await shareRoute.GET(
+      request(`/api/conversations/${created.id}/share`),
+      idProps(created.id)
+    )
+
+    expect(read.status).toBe(200)
+    await expect(read.json()).resolves.toEqual({ shared: false })
+  })
+
+  it('keeps 404 for a conversation that does not exist', async () => {
+    const read = await shareRoute.GET(
+      request('/api/conversations/no-such-conversation/share'),
+      idProps('no-such-conversation')
+    )
+
+    expect(read.status).toBe(404)
+    await expect(read.json()).resolves.toEqual({
+      error: 'Conversation not found'
+    })
+  })
+
+  it('keeps 404 for another owner conversation', async () => {
+    const created = await conversationOf(await postConversation({}))
+    vi.mocked(requirePrincipal).mockResolvedValue({
+      principal: principalFor('user-2')
+    })
+
+    const read = await shareRoute.GET(
+      request(`/api/conversations/${created.id}/share`),
+      idProps(created.id)
+    )
+
+    expect(read.status).toBe(404)
+    await expect(read.json()).resolves.toEqual({
+      error: 'Conversation not found'
+    })
+  })
+})
+
 describe('PUT /api/conversations/[id]/share (upsert)', () => {
   it('creates a share and returns it through the share read endpoint', async () => {
     const created = await conversationOf(await postConversation({}))
@@ -650,9 +679,6 @@ describe('PUT /api/conversations/[id]/share (upsert)', () => {
   })
 
   it('exposes exactly the four share fields, without title or messages', async () => {
-    // Pinned current behavior: the API share payload carries only
-    // id/messageCount/createdAt/updatedAt. The stored title and message
-    // bodies are visible to consumers of the share store, not this API.
     const created = await conversationOf(
       await postConversation({ title: 'shared title' })
     )
@@ -676,10 +702,6 @@ describe('PUT /api/conversations/[id]/share (upsert)', () => {
   })
 
   it('replaces the shared messages on re-upsert and keeps the share id', async () => {
-    // Pinned current behavior: re-upserting updates the existing share
-    // row (the ON CONFLICT clause never touches id), so the share id is
-    // stable across updates even though a fresh UUID was generated for
-    // the insert.
     const created = await conversationOf(await postConversation({}))
     const first = (await (
       await putShare(created.id, [message('m1', 'one')])

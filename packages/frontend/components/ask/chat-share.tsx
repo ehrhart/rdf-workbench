@@ -46,8 +46,11 @@ export function ChatShareButton() {
         return
       }
       if (!response.ok) throw new Error("Couldn't load sharing settings")
-      const payload = (await response.json()) as { share?: ShareInfo | null }
-      setShare(payload.share ?? null)
+      const payload = (await response.json()) as {
+        shared?: boolean
+        share?: ShareInfo | null
+      }
+      setShare(payload.shared === false ? null : (payload.share ?? null))
     } catch {
       toast.error("Couldn't load sharing settings. Try again.")
     } finally {

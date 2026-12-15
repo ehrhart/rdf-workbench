@@ -4,7 +4,10 @@ import {
   getShareForConversation,
   upsertShare
 } from '@/lib/ai/conversation-share-store'
-import { MAX_CONVERSATION_MESSAGES } from '@/lib/ai/conversation-store'
+import {
+  getConversation,
+  MAX_CONVERSATION_MESSAGES
+} from '@/lib/ai/conversation-store'
 import { defineRoute } from '@/lib/route'
 import { errorResponse, notFound } from '../../shared'
 
@@ -30,8 +33,10 @@ export const GET = defineRoute<'principal', { id: string }>(
     try {
       const { id } = await params
       const share = await getShareForConversation(id, principal.id)
-      if (!share) return notFound()
-      return NextResponse.json(sharePayload(share))
+      if (share) return NextResponse.json(sharePayload(share))
+      const conversation = await getConversation(id, principal.id)
+      if (!conversation) return notFound()
+      return NextResponse.json({ shared: false })
     } catch (error) {
       return errorResponse('conversation share', error)
     }
