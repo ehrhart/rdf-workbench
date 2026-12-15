@@ -22,6 +22,7 @@ async function GraphsContent() {
     <GraphManager
       initialGraphs={graphs}
       canManage={runtime.features.has('graph-mutations') && Boolean(session)}
+      isAdmin={session?.role === 'admin'}
       portableExportFormats={
         runtime.provider === 'virtuoso'
           ? []

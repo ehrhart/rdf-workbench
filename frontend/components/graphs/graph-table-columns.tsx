@@ -32,6 +32,7 @@ import type { NamedGraph } from '@/types'
 
 interface GraphTableColumnsOptions {
   canManage: boolean
+  canDeleteGraph: boolean
   portableExportFormats: readonly DownloadFormat[]
   onPortableExport: (uri: string, format: DownloadFormat) => void
   onExportGraph: (uri: string, fileType: GraphExportFileType) => void
@@ -40,6 +41,7 @@ interface GraphTableColumnsOptions {
 
 export function createGraphColumns({
   canManage,
+  canDeleteGraph,
   portableExportFormats,
   onPortableExport,
   onExportGraph,
@@ -192,6 +194,10 @@ export function createGraphColumns({
                       </DropdownMenuSubContent>
                     </DropdownMenuPortal>
                   </DropdownMenuSub>
+                </>
+              )}
+              {canDeleteGraph && (
+                <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => onDeleteGraph(graph.uri)}

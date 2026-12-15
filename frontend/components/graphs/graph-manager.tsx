@@ -72,6 +72,7 @@ import { useAsyncAction } from './use-async-action'
 interface GraphManagerProps {
   initialGraphs: NamedGraph[]
   canManage?: boolean
+  isAdmin?: boolean
   portableExportFormats?: readonly DownloadFormat[]
 }
 
@@ -135,6 +136,7 @@ function DeleteGraphRow({
 export function GraphManager({
   initialGraphs,
   canManage = true,
+  isAdmin = false,
   portableExportFormats = []
 }: GraphManagerProps) {
   const router = useRouter()
@@ -153,6 +155,8 @@ export function GraphManager({
   const [exportUris, setExportUris] = useState<string[]>([])
   const [exportFileType, setExportFileType] =
     useState<GraphExportFileType | null>(null)
+
+  const canDestroy = canManage && isAdmin
 
   useEffect(() => {
     setGraphs(initialGraphs)
@@ -186,7 +190,7 @@ export function GraphManager({
   }
 
   const openDeleteDialog = (uris: string[]) => {
-    if (!canManage || uris.length === 0) return
+    if (!canDestroy || uris.length === 0) return
 
     const perGraph = uris.reduce<Record<string, DeleteGraphProgress>>(
       (acc, uri) => {
@@ -415,7 +419,7 @@ export function GraphManager({
   }
 
   const openClearDialog = () => {
-    if (!canManage) return
+    if (!canDestroy) return
     clearDialog.open()
   }
 
@@ -444,6 +448,7 @@ export function GraphManager({
 
   const columns = createGraphColumns({
     canManage,
+    canDeleteGraph: canDestroy,
     portableExportFormats,
     onPortableExport: handlePortableGraphExport,
     onExportGraph: handleExportGraph,
@@ -737,14 +742,16 @@ export function GraphManager({
                   <DownloadIcon /> Import data
                 </Button>
 
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={openClearDialog}
-                  disabled={!canManage}
-                >
-                  <TrashIcon /> Clear repository
-                </Button>
+                {canDestroy && (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    onClick={openClearDialog}
+                    disabled={!canManage}
+                  >
+                    <TrashIcon /> Clear repository
+                  </Button>
+                )}
               </div>
             )}
           </div>
@@ -887,18 +894,22 @@ export function GraphManager({
                     </DropdownMenuContent>
                   </DropdownMenu>
 
-                  <Button
-                    variant="destructive"
-                    size="default"
-                    onClick={handleDeleteSelected}
-                    className="gap-2"
-                    disabled={!canManage}
-                  >
-                    <TrashIcon />
-                    Delete
-                  </Button>
+                  {canDestroy && (
+                    <>
+                      <Button
+                        variant="destructive"
+                        size="default"
+                        onClick={handleDeleteSelected}
+                        className="gap-2"
+                        disabled={!canManage}
+                      >
+                        <TrashIcon />
+                        Delete
+                      </Button>
 
-                  <div className="bg-border mx-1 h-8 w-px" />
+                      <div className="bg-border mx-1 h-8 w-px" />
+                    </>
+                  )}
 
                   <Button
                     variant="ghost"
