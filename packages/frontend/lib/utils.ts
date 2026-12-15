@@ -24,7 +24,7 @@ export const GRAPH_EXPORT_FILE_TYPES: readonly GraphExportFileType[] = [
 
 export const formatBytes = (bytes: number): string => {
   if (bytes === 0) return '0 Bytes'
-  const k = 1024
+  const k = 1000
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))
   return `${parseFloat((bytes / k ** i).toFixed(2))} ${sizes[i]}`
