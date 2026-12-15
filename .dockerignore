@@ -7,7 +7,6 @@ packages/frontend/.next
 packages/frontend/tsconfig.tsbuildinfo
 packages/frontend/data
 packages/virtuoso-adapter/dist
-packages/virtuoso-adapter/api-server.log
 virtuoso-database
 **/*.log
 **/.env*
