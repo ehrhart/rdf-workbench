@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.6.0](https://github.com/ehrhart/rdf-workbench/compare/v1.5.0...v1.6.0) (2026-12-15)
+
+
+### Features
+
+* **frontend:** guard saved-query mutations and pass the viewer through ([95eac6a](https://github.com/ehrhart/rdf-workbench/commit/95eac6ae80084e7159f3300dba664994e80c20e1))
+* **frontend:** guard the virtuoso fulltext mutations ([c0edea9](https://github.com/ehrhart/rdf-workbench/commit/c0edea92361a4804d2dcc1508afc3ef500951d90))
+* **frontend:** hide destructive graph actions from non-admins ([c573038](https://github.com/ehrhart/rdf-workbench/commit/c573038997e38d9d18fa1f9158a7bba5a6efacf3))
+* **frontend:** require a completed-password admin for admin actions ([2235bdc](https://github.com/ehrhart/rdf-workbench/commit/2235bdc942d0233ae9c3d9b0bfb0d5e547c61d32))
+* share the adapter query-response types with the frontend type-only ([676e0fd](https://github.com/ehrhart/rdf-workbench/commit/676e0fde07db85bfbb004d0fc7670a7be4eab8b3))
+
+
+### Bug Fixes
+
+* **adapter:** answer 404 to non-virtuoso deployments on the virtuoso-only routes ([675de94](https://github.com/ehrhart/rdf-workbench/commit/675de94674f8b9123c171ec1a0a0ad2f5e42c99a))
+* **adapter:** close virtuoso connections on every error path ([177bad6](https://github.com/ehrhart/rdf-workbench/commit/177bad60103c0e05fde2204b348758e640709c20))
+* **adapter:** restore the route error labels through the central handler ([c77c461](https://github.com/ehrhart/rdf-workbench/commit/c77c4612625114e5207bc8ca26921bf08c0ae371))
+* **frontend:** answer the unshared conversation share status with 200 ([0e9a299](https://github.com/ehrhart/rdf-workbench/commit/0e9a2992edc1b5a33616985d7fcbd778be36eea6))
+* **frontend:** format byte sizes with a decimal base to match the KB/MB/GB labels ([32565db](https://github.com/ehrhart/rdf-workbench/commit/32565db51107d1fa8e00ad05f9a0a9002a5a774c))
+* **frontend:** guard graph deletion and repository clearing behind the admin role ([1612ebd](https://github.com/ehrhart/rdf-workbench/commit/1612ebdc9fae65eb6142de3f5f405997d2ec0584))
+* **frontend:** harden the logout redirect target ([6d02414](https://github.com/ehrhart/rdf-workbench/commit/6d02414707c3205176e044105ea4e2ae5f609283))
+* **frontend:** populate the system monitor database card from status() parsing ([653cd6e](https://github.com/ehrhart/rdf-workbench/commit/653cd6e882f6de969d43286411e6f2a537b0f4c5))
+* **frontend:** return 0 Bytes for fractional, negative and non-finite byte counts ([9d0d1fe](https://github.com/ehrhart/rdf-workbench/commit/9d0d1fee12264ae185218d9fc4186e98b5ecc103))
+* **frontend:** revoke the graph export object URL via the shared download helper ([b8f2081](https://github.com/ehrhart/rdf-workbench/commit/b8f20811546aeef312050abc1da01e7db44930a8))
+* **frontend:** wire graphMutations into the virtuoso provider runtime ([66798d6](https://github.com/ehrhart/rdf-workbench/commit/66798d636571e061c591d92228f27dc806846d29))
+* point the virtuoso compose path at the local SPARQL endpoint ([8462f9b](https://github.com/ehrhart/rdf-workbench/commit/8462f9b25b919c58e305b09e5cb1c2e429ed2648))
+
 ## [1.5.0](https://github.com/ehrhart/rdf-workbench/compare/v1.4.0...v1.5.0) (2026-11-05)
 
 
