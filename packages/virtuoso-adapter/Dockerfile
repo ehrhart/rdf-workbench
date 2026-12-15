@@ -27,19 +27,22 @@ RUN set -e; \
         exit 1; \
     fi
 
-# Copy package files first to leverage Docker cache
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/frontend/package.json packages/frontend/package.json
+COPY packages/virtuoso-adapter/package.json packages/virtuoso-adapter/package.json
 
 RUN corepack enable && corepack prepare pnpm@11.21.0 --activate && \
-    pnpm install --frozen-lockfile
+    pnpm install --frozen-lockfile --filter virtuoso-adapter
 
-COPY . .
+COPY packages/virtuoso-adapter packages/virtuoso-adapter
 
-RUN pnpm build
+RUN pnpm --filter virtuoso-adapter build
 
 RUN groupadd --system --gid 1001 nodejs && \
     useradd --system --uid 1001 --gid nodejs workbench && \
     chown -R workbench:nodejs /app
+
+WORKDIR /app/packages/virtuoso-adapter
 
 USER workbench
 

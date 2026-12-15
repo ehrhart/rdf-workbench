@@ -8,38 +8,29 @@ on:
 jobs:
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.33.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm build
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --filter rdf-workbench
+      - run: pnpm --filter rdf-workbench lint
+      - run: pnpm --filter rdf-workbench test
+      - run: pnpm --filter rdf-workbench build
 
   virtuoso-adapter:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: virtuoso-adapter
     steps:
       - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v4
-        with:
-          version: 11.21.0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: virtuoso-adapter/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile --filter virtuoso-adapter
+      - run: pnpm --filter virtuoso-adapter build
+      - run: pnpm --filter virtuoso-adapter test

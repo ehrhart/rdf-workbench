@@ -20,8 +20,8 @@ services:
 
   virtuoso-adapter:
     build:
-      context: ./virtuoso-adapter
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: packages/virtuoso-adapter/Dockerfile
     environment:
       VIRTUOSO_ADAPTER_TOKEN: ${VIRTUOSO_ADAPTER_TOKEN}
       VIRTUOSO_HOST: ${VIRTUOSO_HOST}
@@ -33,7 +33,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - ${VIRTUOSO_IMPORTS_HOST_PATH:-./virtuoso-database/imports}:/app/imports
+      - ${VIRTUOSO_IMPORTS_HOST_PATH:-./virtuoso-database/imports}:/app/packages/virtuoso-adapter/imports
     healthcheck:
       test:
         [

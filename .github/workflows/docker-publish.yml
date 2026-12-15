@@ -23,10 +23,12 @@ jobs:
       matrix:
         include:
           - name: rdf-workbench
-            context: ./frontend
+            context: .
+            dockerfile: packages/frontend/Dockerfile
             suffix: ""
           - name: rdf-workbench-virtuoso-adapter
-            context: ./virtuoso-adapter
+            context: .
+            dockerfile: packages/virtuoso-adapter/Dockerfile
             suffix: "-virtuoso-adapter"
     steps:
       - name: Checkout
@@ -57,6 +59,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}

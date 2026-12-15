@@ -1,8 +1,8 @@
 services:
   workbench:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: packages/frontend/Dockerfile
     env_file: .env
     environment:
       TRIPLESTORE_PROVIDER: ${TRIPLESTORE_PROVIDER}
