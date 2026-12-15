@@ -177,10 +177,13 @@ export default function SystemPage() {
               <div>
                 <p className="text-sm font-medium">Database size</p>
                 <p className="text-2xl font-bold">
-                  {formatValue('st_db_file_size', stats?.st_db_file_size || 0)}
+                  {formatValue(
+                    'st_db_file_size',
+                    stats?.st_db_file_size ?? null
+                  )}
                 </p>
                 <p className="text-muted-foreground text-sm">
-                  {stats?.st_db_pages || '0'} pages
+                  {stats?.st_db_pages ?? 'N/A'} pages
                 </p>
               </div>
             </div>
@@ -198,8 +201,8 @@ export default function SystemPage() {
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-sm font-medium">Buffer usage</span>
                   <span className="text-muted-foreground text-sm">
-                    {stats?.st_db_used_buffers || 0} /{' '}
-                    {stats?.st_db_buffers || 0} buffers
+                    {stats?.st_db_used_buffers ?? 'N/A'} /{' '}
+                    {stats?.st_db_buffers ?? 'N/A'} buffers
                   </span>
                 </div>
                 <Progress value={getMemoryUsagePercentage()} />
@@ -209,19 +212,19 @@ export default function SystemPage() {
                 <div className="bg-secondary/50 rounded-md p-3">
                   <p className="text-sm font-medium">Total buffers</p>
                   <p className="text-xl font-semibold">
-                    {stats?.st_db_buffers || 0}
+                    {stats?.st_db_buffers ?? 'N/A'}
                   </p>
                 </div>
                 <div className="bg-secondary/50 rounded-md p-3">
                   <p className="text-sm font-medium">Used buffers</p>
                   <p className="text-xl font-semibold">
-                    {stats?.st_db_used_buffers || 0}
+                    {stats?.st_db_used_buffers ?? 'N/A'}
                   </p>
                 </div>
                 <div className="bg-secondary/50 rounded-md p-3">
                   <p className="text-sm font-medium">Dirty buffers</p>
                   <p className="text-xl font-semibold">
-                    {stats?.st_db_dirty_buffers || 0}
+                    {stats?.st_db_dirty_buffers ?? 'N/A'}
                   </p>
                 </div>
                 <div className="bg-secondary/50 rounded-md p-3">
@@ -287,7 +290,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -316,7 +319,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -345,7 +348,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -373,7 +376,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -402,7 +405,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -430,7 +433,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -458,7 +461,7 @@ export default function SystemPage() {
                       <TableRow key={key}>
                         <TableCell className="font-medium">{key}</TableCell>
                         <TableCell>
-                          {formatValue(key, stats?.[key] || null)}
+                          {formatValue(key, stats?.[key] ?? null)}
                         </TableCell>
                       </TableRow>
                     ))}

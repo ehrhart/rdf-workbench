@@ -1,0 +1,86 @@
+OpenLink Virtuoso  Server
+Version 07.20.3242-pthreads for Linux as of Oct 15 2025 (a0312daa6)
+Started on: 2026-12-15 16:51 GMT+0 (up 00:49)
+CPU: 0.05% RSS: 441MB VSZ: 2971MB PF: 23
+ 
+Disk space:
+  /opt/virtuoso-opensource/database  Id: 0x0000000000000000,  1.8T Total,  97.3G Avail,  94.77% Used
+ 
+Database Status:
+  File size 3275751424, 399872 pages, 97443 free.
+  20000 buffers, 19648 used, 1465 dirty 0 wired down, repl age 9697998 0 w. io 0 w/crsr.
+  Disk Usage: 75985689 reads avg 0 msec, 0% r 0% w last  69 s, 13836283 writes flush      202.5 MB/s,
+    770093 read ahead, batch = 94.  Autocompact 494215 in 411841 out, 16% saved col ac: 51 in 1% saved.
+Gate:  141170 2nd in reads, 0 gate write waits, 0 in while read 0 busy scrap. 
+Log = ../database/virtuoso.trx, 2062 bytes
+300916 pages have been changed since last backup (in checkpoint state)
+Current backup timestamp: 0x0000-0x00-0x00
+Last backup date: unknown
+Clients: 21 connects, max 11 concurrent
+RPC: 1026 calls, 1 pending, 4 max until now, 0 queued, 0 burst reads (0%), 0 second 0M large, 83M max
+Checkpoint Remap 0 pages, 0 mapped back. 3 s atomic time.
+    DB master 399872 total 97443 free 0 remap 0 mapped back
+   temp  2048 total 2043 free
+ 
+Lock Status: 0 deadlocks of which 0 2r1w, 0 waits,
+   Currently 1 threads running 0 threads waiting 0 threads in vdb.
+Pending:
+ 
+Client 1111:1:-3:  Account: dba, 115 bytes in, 289 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-8:  Account: dba, 13105 bytes in, 84754 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-9:  Account: dba, 14631 bytes in, 184707 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-6:  Account: dba, 115 bytes in, 289 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:  Account: dba, 35153 bytes in, 111693 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-10:  Account: dba, 11950 bytes in, 47288 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-2:  Account: dba, 115 bytes in, 289 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-4:  Account: dba, 115 bytes in, 289 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+Client 1111:1:-7:  Account: dba, 20663 bytes in, 110737 bytes out, 1 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 1 threads.
+Locks: 
+ 
+Client 1111:1:-5:  Account: dba, 115 bytes in, 289 bytes out, 0 stmts.
+PID: 1, OS: unix, Application: unknown, IP#: 192.168.65.1
+Transaction status: PENDING, 0 threads.
+Locks: 
+ 
+ 
+Running Statements:
+ Time (msec) Text
+           3 SELECT status()
+ 
+ 
+Hash indexes
+ 

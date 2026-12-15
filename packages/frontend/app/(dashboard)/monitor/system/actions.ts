@@ -1,11 +1,18 @@
 'use server'
 
 import { executeIsqlCommand } from '@/providers/virtuoso/odbc-connection'
+import { parseStatusStats, statusSourcedVariables } from './status-stats'
 import { allSystemVariables } from './variables'
 
 type StatValue = string | number | null
 
 const allowedVariables = new Set(allSystemVariables)
+
+function fetchStatusText(): Promise<string> {
+  return executeIsqlCommand<Record<string, unknown>[]>('SELECT status()').then(
+    (rows) => rows.map((row) => String(Object.values(row)[0] ?? '')).join('\n')
+  )
+}
 
 export async function sysStat(
   id: string | string[]
@@ -25,12 +32,29 @@ export async function sysStat(
     const result = data[0]
     const keys = Object.keys(result)
     const values = Object.values(result)
-    return keys.reduce<Record<string, StatValue>>((acc, key, index) => {
+    const stats = keys.reduce<Record<string, StatValue>>((acc, key, index) => {
       const value = values[index]
       acc[key] =
         typeof value === 'string' || typeof value === 'number' ? value : null
       return acc
     }, {})
+
+    if (ids.some((id) => statusSourcedVariables.has(id))) {
+      const statusStats = await fetchStatusText()
+        .then(parseStatusStats)
+        .catch((error) => {
+          console.error('Error reading status() statistics:', error)
+          return null
+        })
+
+      for (const id of ids) {
+        if (statusSourcedVariables.has(id)) {
+          stats[id] = statusStats?.[id] ?? null
+        }
+      }
+    }
+
+    return stats
   } catch (error) {
     console.error('Error executing sys_stat:', error)
     throw new Error("Couldn't read system statistics.")
