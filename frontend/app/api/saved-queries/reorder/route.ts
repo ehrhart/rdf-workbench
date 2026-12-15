@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { savedQueriesErrorResponse } from '@/lib/action-result'
-import { requirePrincipalWithCopy } from '@/lib/api-auth'
+import { requirePrincipal } from '@/lib/api-auth'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
 
@@ -14,9 +14,7 @@ const errorResponse = (error: unknown, hasSession: boolean) =>
 
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const auth = await requirePrincipalWithCopy(
-    'Sign in to reorder saved queries'
-  )
+  const auth = await requirePrincipal()
   if (auth.response) return auth.response
 
   if (auth.principal.role !== 'admin') {

@@ -119,31 +119,6 @@ export async function resolveOptionalViewer(): Promise<OptionalViewerGuard> {
   return { principal }
 }
 
-/**
- * requirePrincipal with a per-surface 401 copy, for the surfaces whose
- * sign-in denial predates the shared body. Everything else matches the
- * shared guard: adapter failures 503, a flagged principal 403s to
- * finish the password change.
- */
-export async function requirePrincipalWithCopy(
-  unauthenticatedCopy: string
-): Promise<PrincipalGuard> {
-  const resolved = await resolvePrincipal()
-  if (resolved.response) return { response: resolved.response }
-  if (!resolved.principal) {
-    return {
-      response: NextResponse.json(
-        { error: unauthenticatedCopy },
-        { status: 401 }
-      )
-    }
-  }
-  if (resolved.principal.mustChangePassword) {
-    return { response: passwordChangeRequiredResponse() }
-  }
-  return { principal: resolved.principal }
-}
-
 async function resolvePrincipal(): Promise<
   | { principal: Principal | null; response?: undefined }
   | { principal?: undefined; response: NextResponse }

@@ -4,11 +4,7 @@ import {
   SAVED_QUERIES_UNAVAILABLE,
   savedQueriesErrorResponse
 } from '@/lib/action-result'
-import {
-  requirePrincipal,
-  requirePrincipalWithCopy,
-  resolveOptionalViewer
-} from '@/lib/api-auth'
+import { requirePrincipal, resolveOptionalViewer } from '@/lib/api-auth'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
 
@@ -65,7 +61,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const auth = await requirePrincipalWithCopy('Sign in to update saved queries')
+  const auth = await requirePrincipal()
   if (auth.response) return auth.response
 
   try {
@@ -93,7 +89,7 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const auth = await requirePrincipalWithCopy('Sign in to delete saved queries')
+  const auth = await requirePrincipal()
   if (auth.response) return auth.response
 
   try {

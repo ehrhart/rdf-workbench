@@ -127,7 +127,7 @@ beforeEach(() => {
 })
 
 describe('saved-queries mutations', () => {
-  it('answers the legacy 401 copy to an anonymous create', async () => {
+  it('answers the shared 401 body to an anonymous create', async () => {
     state.principal = null
 
     const response = await createPOST(
@@ -139,12 +139,12 @@ describe('saved-queries mutations', () => {
 
     expect(response.status).toBe(401)
     expect(await response.json()).toEqual({
-      error: 'Sign in to save queries'
+      error: 'Authentication required'
     })
     expect(state.store).toEqual([])
   })
 
-  it('answers the legacy 401 copy to an anonymous update and delete', async () => {
+  it('answers the shared 401 body to an anonymous update and delete', async () => {
     state.principal = null
 
     const patched = await itemPATCH(
@@ -153,7 +153,7 @@ describe('saved-queries mutations', () => {
     )
     expect(patched.status).toBe(401)
     expect(await patched.json()).toEqual({
-      error: 'Sign in to update saved queries'
+      error: 'Authentication required'
     })
 
     const deleted = await itemDELETE(
@@ -162,11 +162,11 @@ describe('saved-queries mutations', () => {
     )
     expect(deleted.status).toBe(401)
     expect(await deleted.json()).toEqual({
-      error: 'Sign in to delete saved queries'
+      error: 'Authentication required'
     })
   })
 
-  it('answers the legacy 401 copy to an anonymous reorder', async () => {
+  it('answers the shared 401 body to an anonymous reorder', async () => {
     state.principal = null
 
     const response = await reorderPOST(
@@ -175,7 +175,7 @@ describe('saved-queries mutations', () => {
 
     expect(response.status).toBe(401)
     expect(await response.json()).toEqual({
-      error: 'Sign in to reorder saved queries'
+      error: 'Authentication required'
     })
   })
 

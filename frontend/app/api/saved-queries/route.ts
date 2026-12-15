@@ -4,11 +4,7 @@ import {
   SAVED_QUERIES_UNAVAILABLE,
   savedQueriesErrorResponse
 } from '@/lib/action-result'
-import {
-  requirePrincipal,
-  requirePrincipalWithCopy,
-  resolveOptionalViewer
-} from '@/lib/api-auth'
+import { requirePrincipal, resolveOptionalViewer } from '@/lib/api-auth'
 import { getWorkbenchRuntime } from '@/lib/runtime'
 import type { Principal } from '@/lib/runtime/contracts'
 import { isSameOriginMutation, sameOriginError } from '@/lib/same-origin'
@@ -55,7 +51,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   if (!isSameOriginMutation(request)) return sameOriginError()
-  const auth = await requirePrincipalWithCopy('Sign in to save queries')
+  const auth = await requirePrincipal()
   if (auth.response) return auth.response
 
   try {
