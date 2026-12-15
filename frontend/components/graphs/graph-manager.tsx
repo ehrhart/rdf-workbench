@@ -47,6 +47,7 @@ import {
   TableHeader,
   TableRow
 } from '@/components/ui/table'
+import { downloadBlob } from '@/lib/client/http'
 import { downloadViaSavePicker } from '@/lib/download'
 import {
   clearRepository,
@@ -294,7 +295,6 @@ export function GraphManager({
         }
 
         const blob = await response.blob()
-        const url = window.URL.createObjectURL(blob)
 
         const filename =
           response.headers
@@ -302,12 +302,7 @@ export function GraphManager({
             ?.split('filename=')?.[1]
             ?.replace(/"/g, '') || `export-${Date.now()}.${fileType.extension}`
 
-        const a = document.createElement('a')
-        a.href = url
-        a.download = filename
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
+        downloadBlob(blob, filename)
       },
       {
         fallbackError: "Couldn't export graph.",
